@@ -6,6 +6,9 @@ on:
       - 'cli/nipo_cli.py'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     runs-on: windows-latest
