@@ -1,5 +1,5 @@
-import os, json, requests
-from fastapi import FastAPI
+import os, json, re, requests
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 app = FastAPI()
@@ -13,13 +13,20 @@ class PromptRequest(BaseModel):
 
 @app.post("/generate")
 def generate(req: PromptRequest):
-    system_prompt = """You are Nipo, a silent Roblox Studio builder. 
-    Return ONLY a valid JSON list of actions. No markdown, no explanations.
-    Available actions:
-    1. {"action": "create_script", "name": "ScriptName", "script_type": "Script" or "LocalScript", "code": "print('hi')"}
-    2. {"action": "create_part", "name": "PartName", "size": [4, 1, 4], "color": [255, 0, 0], "position": [0, 5, 0]}
-    """
-    
+    if not API_KEY:
+        print("ERROR: GROQ_API_KEY is missing from environment!")
+        raise HTTPException(status_code=500, detail="GROQ_API_KEY not found. Restart Codespace if you just added the secret.")
+
+    system_prompt = """You are Nipo, a silent Roblox Studio builder.
+Return ONLY a JSON object with a single key "actions" containing a list of actions.
+Example format:
+{
+  "actions": [
+    {"action": "create_script", "name": "ScriptName", "script_type": "Script", "code": "print('hi')"},
+    {"action": "create_part", "name": "PartName", "size": [4, 1, 4], "color": [255, 0, 0], "position": [0, 5, 0]}
+  ]
+}"""
+
     response = requests.post(
         API_URL,
         headers={"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"},
@@ -29,13 +36,19 @@ def generate(req: PromptRequest):
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": req.prompt}
             ],
+            "response_format": {"type": "json_object"},
             "temperature": 0.2
         }
     )
-    
-    reply = response.json()["choices"][0]["message"]["content"]
-    reply = reply.replace("```json", "").replace("```", "").strip()
-    return {"actions": json.loads(reply)}
+
+    data = response.json()
+    if "choices" not in data:
+        print("GROQ API ERROR:", data)
+        raise HTTPException(status_code=500, detail=str(data))
+
+    reply = data["choices"][0]["message"]["content"]
+    print("AI Reply:", reply)
+    return json.loads(reply)
 
 if __name__ == "__main__":
     import uvicorn
