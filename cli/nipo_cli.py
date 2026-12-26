@@ -1,11 +1,11 @@
-import subprocess, json, os, re, glob, threading, time
+import subprocess, json, os, re, glob, threading, time, base64
+from io import BytesIO
 from fastapi import FastAPI
 from pydantic import BaseModel
 
 app = FastAPI()
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
-# Tracks whether Studio's Nipo plugin is already active & whether to open the Setup Wizard
 state = {
     "last_plugin_ping": 0.0,
     "pending_onboarding": True
@@ -13,6 +13,7 @@ state = {
 
 class Req(BaseModel):
     prompt: str
+    image_b64: str | None = None
 
 def get_latest_place_id():
     local_app = os.environ.get("LOCALAPPDATA", "")
@@ -45,34 +46,20 @@ def launch_latest_experience():
 def startup_orchestrator():
     time.sleep(1.0)
     state["pending_onboarding"] = True
-
     if os.name != "nt":
         return
 
     tasks = subprocess.run(["tasklist"], capture_output=True, text=True, creationflags=NO_WINDOW).stdout
-    studio_running = "RobloxStudioBeta.exe" in tasks
-
-    if not studio_running:
-        # Studio is closed -> launch Studio directly into latest experience
+    if "RobloxStudioBeta.exe" not in tasks:
         launch_latest_experience()
     else:
-        # Studio is open -> wait 2.5s to see if an active place with Nipo plugin pings us
         time.sleep(2.5)
-        plugin_is_in_place = (time.time() - state["last_plugin_ping"]) < 4.0
-        if not plugin_is_in_place:
-            # Studio is sitting on the Home screen -> open the latest experience
+        if (time.time() - state["last_plugin_ping"]) >= 4.0:
             launch_latest_experience()
-        # If plugin_is_in_place IS True, the plugin will automatically receive pending_onboarding=True!
 
 def run_silent_cli(cmd_list):
     try:
-        res = subprocess.run(
-            cmd_list,
-            capture_output=True,
-            text=True,
-            timeout=45,
-            creationflags=NO_WINDOW
-        )
+        res = subprocess.run(cmd_list, capture_output=True, text=True, timeout=45, creationflags=NO_WINDOW)
         out = res.stdout.strip()
         start, end = out.find("{"), out.rfind("}") + 1
         if start == -1 or end == 0:
@@ -86,12 +73,21 @@ def health():
     state["last_plugin_ping"] = time.time()
     should_onboard = state["pending_onboarding"]
     if should_onboard:
-        state["pending_onboarding"] = False  # Consume the trigger once
-    return {
-        "status": "ok",
-        "helper": "NipoHelper",
-        "trigger_onboarding": should_onboard
-    }
+        state["pending_onboarding"] = False
+    return {"status": "ok", "helper": "NipoHelper", "trigger_onboarding": should_onboard}
+
+@app.get("/canvex-capture")
+def canvex_capture():
+    try:
+        from PIL import ImageGrab
+        img = ImageGrab.grab()
+        img.thumbnail((1280, 720))
+        buf = BytesIO()
+        img.save(buf, format="JPEG", quality=75)
+        b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
+        return {"ok": True, "image_b64": b64}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
 
 @app.post("/cli/opencode")
 def run_opencode(req: Req):
@@ -113,7 +109,6 @@ def migrate_assistant():
     local_app = os.environ.get("LOCALAPPDATA", "")
     roblox_dir = os.path.join(local_app, "Roblox")
     messages = []
-
     if os.path.exists(roblox_dir):
         search_patterns = [
             os.path.join(roblox_dir, "**", "*IndexedDB*", "**", "*"),
@@ -133,11 +128,8 @@ def migrate_assistant():
                                 found_texts.append(clean)
                     except Exception:
                         pass
-
         for idx, txt in enumerate(found_texts[-20:]):
-            role = "user" if idx % 2 == 0 else "assistant"
-            messages.append({"role": role, "text": txt})
-
+            messages.append({"role": "user" if idx % 2 == 0 else "assistant", "text": txt})
     return {"count": len(messages), "messages": messages}
 
 if __name__ == "__main__":
