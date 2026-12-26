@@ -1,11 +1,11 @@
-import os, json, re, requests
+import os, json, requests
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 app = FastAPI()
 
 API_KEY = os.environ.get("GROQ_API_KEY")
-API_URL = "https://groq.com"
+API_URL = "https://groq.com/openai/v1/chat/completions"
 MODEL = "llama-3.3-70b-versatile"
 
 class PromptRequest(BaseModel):
@@ -14,8 +14,8 @@ class PromptRequest(BaseModel):
 @app.post("/generate")
 def generate(req: PromptRequest):
     if not API_KEY:
-        print("ERROR: GROQ_API_KEY is missing from environment!")
-        raise HTTPException(status_code=500, detail="GROQ_API_KEY not found. Restart Codespace if you just added the secret.")
+        print("ERROR: GROQ_API_KEY is missing! Restart Codespace if you just added the secret.")
+        raise HTTPException(status_code=500, detail="GROQ_API_KEY missing")
 
     system_prompt = """You are Nipo, a silent Roblox Studio builder.
 Return ONLY a JSON object with a single key "actions" containing a list of actions.
@@ -41,13 +41,12 @@ Example format:
         }
     )
 
-    data = response.json()
-    if "choices" not in data:
-        print("GROQ API ERROR:", data)
-        raise HTTPException(status_code=500, detail=str(data))
+    if response.status_code != 200:
+        print(f"GROQ HTTP {response.status_code}: {response.text}")
+        raise HTTPException(status_code=500, detail=response.text)
 
-    reply = data["choices"][0]["message"]["content"]
-    print("AI Reply:", reply)
+    reply = response.json()["choices"][0]["message"]["content"]
+    print("SUCCESS! AI Reply:", reply)
     return json.loads(reply)
 
 if __name__ == "__main__":
