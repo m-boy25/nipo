@@ -11,11 +11,13 @@ if sys.stderr is None:
 
 app = FastAPI()
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
+PORT = 8765
 
 state = {
     "last_plugin_ping": 0.0,
     "pending_onboarding": True,
     "last_action": "Waiting for Roblox Studio...",
+    "server_error": None,
     "busy": False
 }
 
@@ -58,12 +60,10 @@ def get_latest_experience_target():
         try:
             with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
                 text = f.read()
-            # 1. Check if the latest session was a local .rbxl / .rbxlx file
             local_match = re.findall(r'([A-Za-z]:\\[^"\r\n]+?\.(?:rbxlx|rbxl))', text)
             for path in reversed(local_match):
                 if os.path.exists(path) and "AutoSaves" not in path:
                     return "file", path
-            # 2. Otherwise grab the real published PlaceId from Studio's startup log
             place_match = re.findall(r'placeId[=:\s]+(\d{6,15})', text)
             for pid in reversed(place_match):
                 if pid not in ("0", "95206881"):
@@ -91,8 +91,6 @@ def startup_orchestrator():
     state["pending_onboarding"] = True
     if os.name != "nt":
         return
-
-    # Only launch Studio if NO Studio process is running at all!
     if not is_studio_process_running():
         launch_latest_experience()
     else:
@@ -189,8 +187,11 @@ def migrate_assistant():
         state["busy"] = False
 
 def start_server():
-    import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8000, log_config=None)
+    try:
+        import uvicorn
+        uvicorn.run(app, host="127.0.0.1", port=PORT, log_config=None)
+    except Exception as e:
+        state["server_error"] = str(e)
 
 def start_ui():
     root = tk.Tk()
@@ -216,10 +217,10 @@ def start_ui():
     theme_btn = tk.Button(top_row, text="Theme", font=("Segoe UI", 8, "bold"), relief="flat", padx=8, pady=2)
     theme_btn.pack(side="right")
 
-    status_lbl = tk.Label(card, text="● Bridge Active (127.0.0.1:8000)", font=("Segoe UI", 9, "bold"))
+    status_lbl = tk.Label(card, text=f"● Bridge Active (127.0.0.1:{PORT})", font=("Segoe UI", 9, "bold"))
     status_lbl.pack(anchor="w", padx=14)
 
-    studio_lbl = tk.Label(card, text="Studio Link: Waiting for plugin ping...", font=("Segoe UI", 9))
+    studio_lbl = tk.Label(card, text="Studio Link: Waiting for plugin ping...", font=("Segoe UI", 9), wraplength=310, justify="left")
     studio_lbl.pack(anchor="w", padx=14, pady=(6, 12))
 
     btn_row = tk.Frame(card)
@@ -289,6 +290,11 @@ def start_ui():
     apply_theme()
 
     def refresh_status():
+        if state["server_error"]:
+            status_lbl.config(text="✖ Server Crash!", fg="#FF5555")
+            studio_lbl.config(text=f"Error: {state['server_error']}", fg="#FF5555")
+            return
+
         active = is_active()
         fg_main = "#111115" if theme_state["light"] else "#EAEAEF"
         fg_dim  = "#555560" if theme_state["light"] else "#9696A0"
