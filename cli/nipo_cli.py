@@ -4,7 +4,6 @@ from io import BytesIO
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-# Fix PyInstaller --noconsole NoneType stdout/stderr crash
 if sys.stdout is None:
     sys.stdout = open(os.devnull, "w")
 if sys.stderr is None:
@@ -39,32 +38,52 @@ def is_windows_light_mode():
     except Exception:
         return False
 
-def get_latest_place_id():
+def is_studio_process_running():
+    if os.name != "nt":
+        return False
+    try:
+        out = subprocess.run(["tasklist"], capture_output=True, text=True, creationflags=NO_WINDOW).stdout.lower()
+        return ("robloxstudiobeta.exe" in out) or ("robloxstudio.exe" in out)
+    except Exception:
+        return False
+
+def get_latest_experience_target():
     local_app = os.environ.get("LOCALAPPDATA", "")
-    roblox_dir = os.path.join(local_app, "Roblox")
-    if not os.path.exists(roblox_dir):
-        return None
-    xml_files = glob.glob(os.path.join(roblox_dir, "*.xml"))
-    for path in sorted(xml_files, key=os.path.getmtime, reverse=True):
+    logs_dir = os.path.join(local_app, "Roblox", "logs")
+    if not os.path.exists(logs_dir):
+        return None, None
+
+    log_files = sorted(glob.glob(os.path.join(logs_dir, "*Studio*.log")), key=os.path.getmtime, reverse=True)
+    for log_path in log_files[:5]:
         try:
-            with open(path, "r", encoding="utf-8", errors="ignore") as f:
-                content = f.read()
-            ids = re.findall(r"(?:placeId|PlaceId|lastPlaceId)[^0-9]{1,10}(\d{6,15})", content)
-            for pid in ids:
-                if pid != "95206881":
-                    return pid
+            with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
+                text = f.read()
+            # 1. Check if the latest session was a local .rbxl / .rbxlx file
+            local_match = re.findall(r'([A-Za-z]:\\[^"\r\n]+?\.(?:rbxlx|rbxl))', text)
+            for path in reversed(local_match):
+                if os.path.exists(path) and "AutoSaves" not in path:
+                    return "file", path
+            # 2. Otherwise grab the real published PlaceId from Studio's startup log
+            place_match = re.findall(r'placeId[=:\s]+(\d{6,15})', text)
+            for pid in reversed(place_match):
+                if pid not in ("0", "95206881"):
+                    return "place", pid
         except Exception:
             pass
-    return None
+    return None, None
 
 def launch_latest_experience():
     if os.name != "nt":
         return
-    state["last_action"] = "Launching latest Roblox experience..."
-    place_id = get_latest_place_id()
-    if place_id:
-        os.startfile(f"roblox-studio:1+task:EditPlace+placeId:{place_id}")
+    kind, target = get_latest_experience_target()
+    if kind == "file" and target:
+        state["last_action"] = f"Opening {os.path.basename(target)}..."
+        os.startfile(target)
+    elif kind == "place" and target:
+        state["last_action"] = f"Opening Place {target}..."
+        os.startfile(f"roblox-studio:1+task:EditPlace+placeId:{target}")
     else:
+        state["last_action"] = "Opening Roblox Studio..."
         os.startfile("roblox-studio:")
 
 def startup_orchestrator():
@@ -72,13 +91,12 @@ def startup_orchestrator():
     state["pending_onboarding"] = True
     if os.name != "nt":
         return
-    tasks = subprocess.run(["tasklist"], capture_output=True, text=True, creationflags=NO_WINDOW).stdout
-    if "RobloxStudioBeta.exe" not in tasks:
+
+    # Only launch Studio if NO Studio process is running at all!
+    if not is_studio_process_running():
         launch_latest_experience()
     else:
-        time.sleep(2.5)
-        if (time.time() - state["last_plugin_ping"]) >= 4.0:
-            launch_latest_experience()
+        state["last_action"] = "Studio detected! Waiting for plugin..."
 
 def run_silent_cli(cmd_list):
     state["busy"] = True
