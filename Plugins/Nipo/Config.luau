@@ -1,6 +1,6 @@
 local Config = {}
 
-Config.HELPER_URL = "http://127.0.0." .. "1:8000"
+Config.HELPER_URL = "http://127.0.0." .. "1:8765"
 Config.RELEASE_URL = "https://github." .. "com/m-boy25/nipo---your-Roblox-Studio-assistant/releases/latest"
 
 Config.PROVIDERS = {
@@ -16,7 +16,7 @@ Config.PROVIDERS = {
 	},
 	{
 		id = "OpenCodeCLI",
-		name = "OpenCode CLI (Local Helper — No Key)",
+		name = "OpenCode CLI (Local Helper â€” No Key)",
 		desc = "Runs 'opencode run' silently in the background via NipoHelper.exe.",
 		host = "http://127.0.0." .. "1:8000",
 		path = "/cli/opencode",
