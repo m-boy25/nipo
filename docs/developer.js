@@ -1,0 +1,481 @@
+const SUPABASE_URL = "https://supabase.co";
+const SUPABASE_KEY = "sb_publishable_GVfOUGQ5n8ziJhVnFGwbMw_HZna1g4U";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const GH_API = "https://" + "github.com";
+const GROQ_API = "https://" + "groq.com";
+
+let ghToken = "";
+let ghUser = null;
+let aiKey = localStorage.getItem("nipo_dev_ai_key") || "";
+let userAddonRepos = [];
+let aiMode = "plan";
+let lastPlanText = "";
+let activeFile = "manifest.json";
+
+let files = {
+  "manifest.json": "",
+  "plugin.luau": "",
+  "helper.py": ""
+};
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  setTimeout(() => t.style.display = "none", 3400);
+}
+
+function showView(name) {
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  document.getElementById("view-" + name).classList.add("active");
+}
+
+async function signInWithGitHub() {
+  const redirectUrl = window.location.origin + "/developer.html";
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: "github",
+    options: {
+      scopes: "repo delete_repo",
+      redirectTo: redirectUrl
+    }
+  });
+  if (error) showToast("OAuth Error: " + error.message);
+}
+
+async function signOutUser() {
+  await sb.auth.signOut();
+  ghToken = "";
+  ghUser = null;
+  document.getElementById("navGuest").style.display = "flex";
+  document.getElementById("navAuthed").style.display = "none";
+  showView("landing");
+}
+
+function saveAccountSettings() {
+  aiKey = document.getElementById("accAiKey").value.trim();
+  localStorage.setItem("nipo_dev_ai_key", aiKey);
+  showToast("Saved Account & API Keys!");
+}
+
+async function initAuthSession() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return;
+
+  ghToken = session.provider_token || localStorage.getItem("nipo_provider_tok") || "";
+  if (session.provider_token) {
+    localStorage.setItem("nipo_provider_tok", session.provider_token);
+  }
+
+  const meta = session.user.user_metadata || {};
+  const loginName = meta.user_name || meta.preferred_username || "developer";
+
+  ghUser = {
+    login: loginName,
+    avatar_url: meta.avatar_url || "nipo_light.png"
+  };
+
+  document.getElementById("navGuest").style.display = "none";
+  document.getElementById("navAuthed").style.display = "flex";
+  document.getElementById("navAvatar").src = ghUser.avatar_url;
+  document.getElementById("navUser").textContent = "@" + ghUser.login;
+  document.getElementById("accUsernameDisplay").value = "@" + ghUser.login;
+
+  showView("dashboard");
+  await refreshMyAddons();
+}
+
+async function refreshMyAddons() {
+  if (!ghUser) return;
+  const container = document.getElementById("dashboardContent");
+  container.innerHTML = `<p style="color:var(--text-dim);">Loading your add-ons...</p>`;
+
+  if (!ghToken) {
+    container.innerHTML = `<p style="color:var(--warn);">Session token expired — click <strong>Continue with GitHub</strong> again to manage repositories.</p>`;
+    return;
+  }
+
+  try {
+    const res = await fetch(`${GH_API}/user/repos?per_page=100&sort=updated`, {
+      headers: { Authorization: "Bearer " + ghToken }
+    });
+    const repos = await res.json();
+    userAddonRepos = [];
+
+    for (const repo of repos) {
+      const pkgRes = await fetch(`${GH_API}/repos/${repo.full_name}/contents/addon.nipoai`, {
+        headers: { Authorization: "Bearer " + ghToken }
+      });
+      if (pkgRes.ok) {
+        const fileData = await pkgRes.json();
+        const decoded = JSON.parse(decodeURIComponent(escape(atob(fileData.content))));
+        userAddonRepos.push({ repo: repo, sha: fileData.sha, pkg: decoded });
+      }
+    }
+    renderDashboard();
+  } catch (e) {
+    container.innerHTML = `<p style="color:var(--danger);">Could not fetch GitHub repositories.</p>`;
+  }
+}
+
+function renderDashboard() {
+  const container = document.getElementById("dashboardContent");
+  if (userAddonRepos.length === 0) {
+    container.innerHTML = `
+      <div class="card" style="text-align:center; padding:48px 24px;">
+        <h3 style="margin-bottom:8px;">No .nipoai add-ons found yet</h3>
+        <p style="margin-bottom:20px;">Create your first add-on package in the IDE and publish it straight to GitHub &amp; Nipo Store.</p>
+        <button class="btn btn-primary" onclick="createNewAddonInIDE()">+ Create First Add-on</button>
+      </div>
+    `;
+    return;
+  }
+
+  const grid = document.createElement("div");
+  grid.className = "addon-list";
+
+  userAddonRepos.forEach((entry, idx) => {
+    const m = entry.pkg.manifest || {};
+    const vis = m.visibility || "public";
+    const isPub = (vis === "public");
+
+    const item = document.createElement("div");
+    item.className = "addon-item";
+    item.innerHTML = `
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:1.05rem;">${m.name || entry.repo.name}</strong>
+          <span class="vis-badge ${isPub ? "vis-public" : "vis-private"}">${vis}</span>
+        </div>
+        <p style="color:var(--text-dim); font-size:0.86rem; margin-bottom:6px;">${m.description || "No description"}</p>
+        <span style="font-size:0.75rem; color:var(--accent); font-weight:700; text-transform:uppercase;">${m.category || "addon"} • ${entry.repo.name}</span>
+      </div>
+      <div class="item-actions">
+        <button class="btn btn-primary" onclick="openRepoInIDE(${idx})">Edit in IDE</button>
+        <button class="btn" onclick="toggleAddonVisibility(${idx})">${isPub ? "Unpublish (Private)" : "Publish (Public)"}</button>
+        <button class="btn btn-danger" onclick="deleteAddonRepo(${idx})">Delete</button>
+      </div>
+    `;
+    grid.appendChild(item);
+  });
+
+  container.innerHTML = "";
+  container.appendChild(grid);
+}
+
+async function syncAddonRowToSupabase(manifestObj, repoHtmlUrl) {
+  await sb.from("addons").upsert({
+    id: manifestObj.id,
+    name: manifestObj.name,
+    category: manifestObj.category || "provider",
+    description: manifestObj.description || "",
+    author: ghUser ? ghUser.login : (manifestObj.author || "community"),
+    repo_url: repoHtmlUrl,
+    icon_id: manifestObj.icon_id || "rbxassetid://6034287594",
+    visibility: manifestObj.visibility || "public",
+    updated_at: new Date().toISOString()
+  });
+}
+
+async function toggleAddonVisibility(idx) {
+  const entry = userAddonRepos[idx];
+  const m = entry.pkg.manifest;
+  const nextVis = (m.visibility === "private") ? "public" : "private";
+  m.visibility = nextVis;
+
+  showToast(`Setting visibility to ${nextVis}...`);
+  const contentB64 = btoa(unescape(encodeURIComponent(JSON.stringify(entry.pkg, null, 2))));
+
+  const putRes = await fetch(`${GH_API}/repos/${entry.repo.full_name}/contents/addon.nipoai`, {
+    method: "PUT",
+    headers: {
+      Authorization: "Bearer " + ghToken,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      message: `Set visibility to ${nextVis}`,
+      content: contentB64,
+      sha: entry.sha
+    })
+  });
+
+  if (putRes.ok) {
+    await syncAddonRowToSupabase(m, entry.repo.html_url);
+    showToast(`Add-on is now ${nextVis.toUpperCase()}!`);
+    await refreshMyAddons();
+  } else {
+    showToast("Failed to update GitHub repository.");
+  }
+}
+
+async function deleteAddonRepo(idx) {
+  const entry = userAddonRepos[idx];
+  if (!confirm(`Delete "${entry.repo.full_name}" permanently from GitHub & Nipo Store?`)) return;
+
+  const delRes = await fetch(`${GH_API}/repos/${entry.repo.full_name}`, {
+    method: "DELETE",
+    headers: { Authorization: "Bearer " + ghToken }
+  });
+
+  if (delRes.ok || delRes.status === 204) {
+    if (entry.pkg?.manifest?.id) {
+      await sb.from("addons").delete().eq("id", entry.pkg.manifest.id);
+    }
+    showToast("Deleted add-on repository.");
+    await refreshMyAddons();
+  } else {
+    showToast("Delete failed — re-authorize GitHub with delete_repo permission.");
+  }
+}
+
+function loadPackageIntoIDE(pkg, repoName) {
+  const m = pkg.manifest || {};
+  files["manifest.json"] = JSON.stringify(m, null, 2);
+  files["plugin.luau"] = pkg.scripts?.["plugin.luau"] || "";
+  files["helper.py"] = pkg.scripts?.["helper.py"] || "";
+
+  document.getElementById("ideName").value = m.name || "Untitled Add-on";
+  document.getElementById("ideRepoName").value = repoName || ("nipo-addon-" + (m.id || "custom"));
+  document.getElementById("ideCat").value = m.category || "provider";
+  document.getElementById("ideVis").value = m.visibility || "public";
+  document.getElementById("ideDesc").value = m.description || "";
+  document.getElementById("ideTitleDisplay").textContent = m.name || "Untitled Add-on";
+  updateVisBadge(m.visibility || "public");
+
+  switchIdeFile("manifest.json");
+  showView("ide");
+}
+
+function updateVisBadge(vis) {
+  const b = document.getElementById("ideVisBadge");
+  b.textContent = vis;
+  b.className = "vis-badge " + (vis === "private" ? "vis-private" : "vis-public");
+}
+
+function createNewAddonInIDE() {
+  loadPackageIntoIDE({
+    format: "nipoai-package",
+    manifest: {
+      manifest_version: 1,
+      id: "my-custom-addon",
+      name: "My Custom Add-on",
+      category: "provider",
+      visibility: "public",
+      author: ghUser ? ghUser.login : "community",
+      version: "1.0.0",
+      description: "Extends Nipo with custom capabilities.",
+      icon_id: "rbxassetid://6034287594",
+      requires_helper: false,
+      config: { endpoint: "", model: "", needs_key: true, system_prompt_addon: "" }
+    },
+    scripts: {
+      "plugin.luau": "-- Runs in Roblox Studio\nlocal Addon = {}\nfunction Addon.onPrompt(prompt) return prompt end\nreturn Addon",
+      "helper.py": "# Runs in NipoHelper.exe\ndef run_addon_task(payload):\n    return {'ok': True}"
+    }
+  }, "");
+}
+
+function openRepoInIDE(idx) {
+  const entry = userAddonRepos[idx];
+  loadPackageIntoIDE(entry.pkg, entry.repo.name);
+}
+
+function switchIdeFile(fname) {
+  activeFile = fname;
+  document.getElementById("codeEditor").value = files[fname] || "";
+  document.querySelectorAll(".file-row").forEach(r => r.classList.remove("active"));
+  document.getElementById("f-" + fname).classList.add("active");
+}
+
+function syncPropsToManifest() {
+  try {
+    const m = JSON.parse(files["manifest.json"]);
+    const name = document.getElementById("ideName").value.trim() || "Untitled";
+    m.name = name;
+    m.id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    m.category = document.getElementById("ideCat").value;
+    m.visibility = document.getElementById("ideVis").value;
+    m.description = document.getElementById("ideDesc").value.trim();
+    if (ghUser) m.author = ghUser.login;
+
+    document.getElementById("ideTitleDisplay").textContent = name;
+    updateVisBadge(m.visibility);
+    files["manifest.json"] = JSON.stringify(m, null, 2);
+    if (activeFile === "manifest.json") {
+      document.getElementById("codeEditor").value = files["manifest.json"];
+    }
+  } catch (e) {}
+}
+
+function getCompiledObject() {
+  let m = {};
+  try {
+    m = JSON.parse(files["manifest.json"]);
+  } catch (e) {
+    showToast("Invalid JSON in manifest.json!");
+    return null;
+  }
+  return {
+    format: "nipoai-package",
+    compiled_at: new Date().toISOString(),
+    manifest: m,
+    scripts: {
+      "plugin.luau": files["plugin.luau"],
+      "helper.py": files["helper.py"]
+    }
+  };
+}
+
+function downloadCompiledNipoai() {
+  const pkg = getCompiledObject();
+  if (!pkg) return;
+  const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = (pkg.manifest.id || "addon") + ".nipoai";
+  a.click();
+}
+
+function unpackLocalFile(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const parsed = JSON.parse(ev.target.result);
+      loadPackageIntoIDE(parsed, "");
+      showToast("Opened " + f.name);
+    } catch (err) {
+      showToast("Invalid .nipoai file.");
+    }
+  };
+  reader.readAsText(f);
+}
+
+async function publishCurrentProject() {
+  if (!ghUser || !ghToken) {
+    signInWithGitHub();
+    return;
+  }
+  const pkg = getCompiledObject();
+  if (!pkg) return;
+
+  const repoName = (document.getElementById("ideRepoName").value.trim() || ("nipo-addon-" + pkg.manifest.id))
+    .replace(/[^a-zA-Z0-9-_]/g, "-");
+  const fullName = `${ghUser.login}/${repoName}`;
+  const htmlUrl = `https://github.com{fullName}`;
+
+  showToast("Publishing to GitHub & Nipo Store...");
+
+  await fetch(GH_API + "/user/repos", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + ghToken, "Content-Type": "application/json" },
+    body: JSON.stringify({ name: repoName, description: pkg.manifest.description, auto_init: true })
+  });
+
+  await new Promise(r => setTimeout(r, 1200));
+
+  let sha = undefined;
+  const chk = await fetch(`${GH_API}/repos/${fullName}/contents/addon.nipoai`, {
+    headers: { Authorization: "Bearer " + ghToken }
+  });
+  if (chk.ok) sha = (await chk.json()).sha;
+
+  const put = await fetch(`${GH_API}/repos/${fullName}/contents/addon.nipoai`, {
+    method: "PUT",
+    headers: { Authorization: "Bearer " + ghToken, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      message: "Publish addon.nipoai via Nipo Developer Studio",
+      content: btoa(unescape(encodeURIComponent(JSON.stringify(pkg, null, 2)))),
+      sha: sha
+    })
+  });
+
+  if (put.ok) {
+    await syncAddonRowToSupabase(pkg.manifest, htmlUrl);
+    showToast("Published! Repo URL copied to clipboard.");
+    navigator.clipboard.writeText(htmlUrl);
+    await refreshMyAddons();
+  } else {
+    showToast("Failed to push addon.nipoai to GitHub.");
+  }
+}
+
+function setAiMode(mode) {
+  aiMode = mode;
+  document.getElementById("modePlanBtn").classList.toggle("active", mode === "plan");
+  document.getElementById("modeActBtn").classList.toggle("active", mode === "act");
+}
+
+async function runIdeAi(overridePrompt) {
+  const box = document.getElementById("aiPromptBox");
+  const userText = overridePrompt || box.value.trim();
+  if (!userText) return;
+  if (!aiKey) {
+    showToast("Add your Groq API key in Account & Keys first!");
+    showView("account");
+    return;
+  }
+
+  const feed = document.getElementById("aiFeed");
+  feed.innerHTML += `<div class="bubble-user">${userText}</div>`;
+  if (!overridePrompt) box.value = "";
+  feed.scrollTop = feed.scrollHeight;
+
+  if (aiMode === "plan") {
+    const sys = "You are Nipo Add-on Architect in PLAN mode. Outline a concise technical plan (manifest config, Luau hooks, and Python helper functions if needed) for the requested Roblox Studio Nipo add-on. Do NOT output raw JSON files yet—just the clean architecture plan.";
+    try {
+      const res = await fetch(GROQ_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + aiKey },
+        body: JSON.stringify({
+          model: "openai/gpt-oss-120b",
+          messages: [{ role: "system", content: sys }, { role: "user", content: userText }],
+          temperature: 0.3
+        })
+      });
+      const data = await res.json();
+      lastPlanText = data.choices[0].message.content;
+      const div = document.createElement("div");
+      div.className = "bubble-ai";
+      div.innerHTML = `${lastPlanText}<br><br><button class="btn btn-primary" style="padding:5px 10px; font-size:0.76rem;" onclick="executeLastPlan()">Execute Plan (Act) →</button>`;
+      feed.appendChild(div);
+      feed.scrollTop = feed.scrollHeight;
+    } catch (e) {
+      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">AI request failed. Check your API key in Account &amp; Keys.</div>`;
+    }
+  } else {
+    const sys = `You are Nipo Add-on Builder in ACT mode. Return ONLY valid JSON with keys: "manifest" (object with manifest_version, id, name, category [provider|skill|software|service], visibility ["public"], author, version, description, icon_id, requires_helper, config), "plugin_luau" (string), and "helper_py" (string). No markdown fences.`;
+    try {
+      const res = await fetch(GROQ_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + aiKey },
+        body: JSON.stringify({
+          model: "openai/gpt-oss-120b",
+          messages: [{ role: "system", content: sys }, { role: "user", content: userText }],
+          temperature: 0.2
+        })
+      });
+      const data = await res.json();
+      const fence = String.fromCharCode(96, 96, 96);
+      const cleaned = data.choices[0].message.content.split(fence + "json").join("").split(fence).join("").trim();
+      const gen = JSON.parse(cleaned);
+      loadPackageIntoIDE({
+        manifest: gen.manifest,
+        scripts: { "plugin.luau": gen.plugin_luau || "", "helper.py": gen.helper_py || "" }
+      }, "");
+      feed.innerHTML += `<div class="bubble-ai">✔ Applied changes to <strong>manifest.json</strong>, <strong>plugin.luau</strong>, and <strong>helper.py</strong>!</div>`;
+      feed.scrollTop = feed.scrollHeight;
+    } catch (e) {
+      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">Failed to apply Act changes.</div>`;
+    }
+  }
+}
+
+function executeLastPlan() {
+  setAiMode("act");
+  runIdeAi("Implement this exact architecture plan:\n" + lastPlanText);
+}
+
+document.getElementById("accAiKey").value = aiKey;
+initAuthSession();
