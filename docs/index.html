@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nipo — Your Non-Blocking Roblox Studio Co-Builder</title>
+  <link rel="icon" type="image/png" href="nipo_light.png" />
   <style>
     :root {
       --bg-base: #0e0e12;
@@ -50,11 +51,17 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       font-weight: 800;
       font-size: 1.25rem;
       letter-spacing: -0.5px;
       cursor: pointer;
+    }
+
+    .brand img {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
     }
 
     .nav-tabs {
@@ -125,7 +132,7 @@
     /* Hero */
     .hero {
       text-align: center;
-      padding: 36px 0 64px;
+      padding: 28px 0 44px;
     }
 
     .badge {
@@ -212,6 +219,44 @@
       border-color: var(--accent);
     }
 
+    /* Clean Video Showcase Container */
+    .video-showcase {
+      margin: 12px auto 52px;
+      max-width: 920px;
+      aspect-ratio: 16 / 9;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-dim);
+      border-radius: 22px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .video-showcase video,
+    .video-showcase iframe {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border: none;
+    }
+
+    .video-placeholder {
+      text-align: center;
+      padding: 24px;
+      color: var(--text-dim);
+    }
+
+    .video-placeholder img {
+      width: 48px;
+      height: 48px;
+      opacity: 0.85;
+      margin-bottom: 12px;
+    }
+
     /* Feature Grid */
     .grid-3 {
       display: grid;
@@ -255,21 +300,6 @@
     .card p {
       color: var(--text-dim);
       font-size: 0.93rem;
-    }
-
-    .punchline-box {
-      margin-top: 56px;
-      padding: 32px;
-      border-radius: 22px;
-      background: linear-gradient(180deg, rgba(68, 195, 118, 0.08), rgba(21, 21, 28, 0.9));
-      border: 1px solid rgba(68, 195, 118, 0.3);
-      text-align: center;
-    }
-
-    .punchline-box p {
-      font-size: 1.18rem;
-      font-weight: 700;
-      color: var(--text-main);
     }
 
     /* Add-on Store Directory */
@@ -470,19 +500,7 @@
   <!-- Top Navigation -->
   <nav>
     <div class="brand" onclick="switchSection('home')">
-      <!-- Custom Nipo Hexagon-Voxel Logo SVG -->
-      <svg width="32" height="32" viewBox="0 0 100 100" fill="none">
-        <defs>
-          <linearGradient id="nipoGrad" x1="0" y1="0" x2="100" y2="100" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#6ed782"/>
-            <stop offset="100%" stop-color="#2daf69"/>
-          </linearGradient>
-        </defs>
-        <path d="M50 8L86 28V68L50 88L26 75L14 84V32L50 8Z" stroke="url(#nipoGrad)" stroke-width="8" stroke-linejoin="round"/>
-        <path d="M38 62V43C38 37 43 33 50 33C57 33 62 37 62 43V62" stroke="url(#nipoGrad)" stroke-width="8" stroke-linecap="round"/>
-        <rect x="74" y="10" width="9" height="9" rx="2" fill="#6ed782"/>
-        <rect x="86" y="20" width="7" height="7" rx="1.5" fill="#44c376"/>
-      </svg>
+      <img src="nipo_light.png" alt="Nipo Logo" />
       <span>nipo</span>
     </div>
 
@@ -518,6 +536,15 @@
       </div>
     </div>
 
+    <!-- Video Showcase Frame (Drop demo.mp4 in docs/ or replace with an <iframe> embed) -->
+    <div class="video-showcase">
+      <div class="video-placeholder">
+        <img src="nipo_light.png" alt="Nipo Demo" />
+        <p style="font-weight: 600; color: var(--text-main);">Demo Video Showcase</p>
+        <p style="font-size: 0.85rem;">Upload <code>demo.mp4</code> to <code>docs/</code> or embed your showcase video here.</p>
+      </div>
+    </div>
+
     <div class="grid-3">
       <div class="card">
         <div class="card-icon">⚡</div>
@@ -527,17 +554,13 @@
       <div class="card">
         <div class="card-icon">✎</div>
         <h3>Canvex Viewport Annotator</h3>
-        <p>Snipping-tool style overlay right over your 3D viewport. Draw neon annotations while still orbiting your camera to give Nipo exact 3D coordinates and visual context.</p>
+        <p>Snipping-tool style overlay right over your 3D viewport. Draw annotations while still orbiting your camera to give Nipo exact 3D coordinates and visual context.</p>
       </div>
       <div class="card">
         <div class="card-icon">🎙</div>
-        <h3>Live Voice & Multi-Provider</h3>
+        <h3>Live Voice &amp; Multi-Provider</h3>
         <p>Speak prompts hands-free with real-time transcription, or connect Groq, Cerebras, OpenCode, Claude Code, Codex CLI, and community <code>.nipoai</code> add-ons.</p>
       </div>
-    </div>
-
-    <div class="punchline-box">
-      <p>“Stop watching an AI take over your screen—let Nipo build quietly in the background while you actually make your game.”</p>
     </div>
   </section>
 
@@ -607,7 +630,6 @@
           <input type="text" id="cIcon" class="form-control" value="rbxassetid://6034287594" oninput="updateManifest()" />
         </div>
 
-        <!-- Dynamic Category Fields -->
         <div id="field-endpoint" class="form-group">
           <label>API Endpoint URL</label>
           <input type="text" id="cEndpoint" class="form-control" value="https://volces.com" oninput="updateManifest()" />
