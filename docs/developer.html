@@ -25,10 +25,18 @@
 
     <div class="nav-right" id="navAuthed" style="display:none;">
       <button class="btn" onclick="showView('dashboard')">My Add-ons</button>
-      <button class="btn" onclick="showView('account')">Account &amp; Keys</button>
-      <div class="user-pill" onclick="showView('account')">
-        <img id="navAvatar" src="" alt="" />
-        <span id="navUser">@dev</span>
+      <div class="profile-wrap">
+        <div class="user-pill" onclick="toggleProfileMenu(event)">
+          <img id="navAvatar" src="" alt="" />
+          <span id="navUser">@dev</span>
+          <span style="font-size:0.7rem; color:var(--text-dim);">▼</span>
+        </div>
+        <div class="dropdown-menu" id="profileDropdown">
+          <button class="drop-item" onclick="openProfileView()">Profile</button>
+          <button class="drop-item" onclick="openSettingsView()">Settings</button>
+          <div class="drop-divider"></div>
+          <button class="drop-item drop-danger" onclick="signOutUser()">Sign Out</button>
+        </div>
       </div>
     </div>
   </header>
@@ -88,32 +96,84 @@
     </div>
   </section>
 
-  <!-- VIEW 3: ACCOUNT & API KEYS -->
-  <section id="view-account" class="view">
+  <!-- VIEW 3: DEVELOPER PROFILE -->
+  <section id="view-profile" class="view">
     <div class="account-box">
-      <h2 style="font-size:1.45rem; font-weight:800; margin-bottom:6px;">Account &amp; API Keys</h2>
-      <p style="color:var(--text-dim); font-size:0.86rem; margin-bottom:22px;">
-        Your GitHub session is managed securely via Supabase OAuth. Your AI Co-Builder key is stored locally in your browser (<code>localStorage</code>).
-      </p>
-
-      <div class="field">
-        <label>Signed-in GitHub Account</label>
-        <input class="input" id="accUsernameDisplay" readonly />
+      <div style="display:flex; align-items:center; gap:16px; margin-bottom:20px;">
+        <img id="profAvatar" src="" alt="" style="width:64px; height:64px; border-radius:50%; border:2px solid var(--accent);" />
+        <div>
+          <h2 id="profName" style="font-size:1.4rem; font-weight:800;">@developer</h2>
+          <p id="profEmail" style="color:var(--text-dim); font-size:0.86rem;">GitHub OAuth Verified Developer</p>
+        </div>
       </div>
+
+      <div class="card" style="background:var(--bg-input); margin-bottom:18px;">
+        <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+          <span style="color:var(--text-dim); font-size:0.86rem;">Published Add-ons</span>
+          <strong id="profAddonCount" style="color:var(--accent);">0</strong>
+        </div>
+        <div style="display:flex; justify-content:space-between;">
+          <span style="color:var(--text-dim); font-size:0.86rem;">GitHub Profile</span>
+          <a id="profGhLink" href="#" target="_blank" style="color:var(--accent); font-size:0.86rem; text-decoration:none;">Open GitHub ↗</a>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button class="btn" onclick="openSettingsView()">Manage Settings</button>
+        <button class="btn btn-primary" onclick="showView('dashboard')">Back to Studio</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 4: SETTINGS & GDPR DANGER ZONE -->
+  <section id="view-settings" class="view">
+    <div class="account-box" style="max-width:640px;">
+      <h2 style="font-size:1.5rem; font-weight:800; margin-bottom:6px;">Developer Settings</h2>
+      <p style="color:var(--text-dim); font-size:0.86rem; margin-bottom:22px;">
+        Configure your AI Co-Builder credentials, default publishing behavior, and privacy preferences.
+      </p>
 
       <div class="field">
         <label>AI Co-Builder API Key (Groq Cloud — powers Plan &amp; Act in the IDE)</label>
         <input type="password" class="input" id="accAiKey" placeholder="gsk_..." />
       </div>
 
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:22px;">
-        <button class="btn btn-danger" onclick="signOutUser()">Sign Out</button>
-        <button class="btn btn-primary" onclick="saveAccountSettings()">Save Settings</button>
+      <div class="field">
+        <label>Default Visibility for New Add-ons</label>
+        <select id="setDefaultVis">
+          <option value="public">Public (Listed immediately in Nipo Store)</option>
+          <option value="private">Private (Hidden draft until published)</option>
+        </select>
+      </div>
+
+      <div class="field" style="display:flex; align-items:center; gap:10px;">
+        <input type="checkbox" id="setAutoCopy" style="width:16px; height:16px; accent-color:var(--accent);" />
+        <label for="setAutoCopy" style="margin:0; color:var(--text-main);">Automatically copy GitHub repository URL after publishing</label>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; margin-top:16px;">
+        <button class="btn btn-primary" onclick="saveAccountSettings()">Save Preferences</button>
+      </div>
+
+      <!-- GDPR Account Deletion Danger Zone -->
+      <div class="danger-zone">
+        <h3>Danger Zone</h3>
+        <p style="color:var(--text-dim); font-size:0.84rem;">
+          In accordance with EU GDPR regulations, you can permanently erase your Nipo developer account and directory listings at any time.
+        </p>
+
+        <div class="danger-row">
+          <div>
+            <strong style="font-size:0.88rem; color:var(--danger);">Delete Developer Account &amp; Data</strong>
+            <p style="color:var(--text-dim); font-size:0.8rem;">Permanently removes your add-on listings from Nipo's database, clears local keys, and signs you out.</p>
+          </div>
+          <button class="btn btn-danger" onclick="deleteDeveloperAccount()">Delete Account</button>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- VIEW 4: .NIPOAI IDE -->
+  <!-- VIEW 5: .NIPOAI IDE -->
   <section id="view-ide" class="view">
     <div class="ide-subbar">
       <div style="display:flex; align-items:center; gap:10px;">
