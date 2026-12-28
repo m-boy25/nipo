@@ -10,7 +10,6 @@
       --bg-base: #0e0e12;
       --bg-surface: #15151c;
       --bg-card: #1b1b24;
-      --bg-input: #111117;
       --border-dim: #282834;
       --mint-start: #6ed782;
       --emerald-end: #2daf69;
@@ -34,7 +33,6 @@
       overflow-x: hidden;
     }
 
-    /* Navigation */
     nav {
       position: sticky;
       top: 0;
@@ -94,10 +92,16 @@
       color: var(--text-main);
     }
 
-    .nav-cta {
-      background: var(--bg-card);
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .nav-dev {
+      background: rgba(68, 195, 118, 0.12);
       color: var(--accent);
-      border: 1px solid var(--accent);
+      border: 1px solid rgba(68, 195, 118, 0.4);
       padding: 8px 16px;
       border-radius: 10px;
       font-weight: 600;
@@ -106,12 +110,11 @@
       transition: 0.2s;
     }
 
-    .nav-cta:hover {
+    .nav-dev:hover {
       background: var(--accent);
       color: #0a0a0c;
     }
 
-    /* Sections */
     .page-section {
       display: none;
       max-width: 1120px;
@@ -129,7 +132,6 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Hero */
     .hero {
       text-align: center;
       padding: 28px 0 44px;
@@ -219,7 +221,6 @@
       border-color: var(--accent);
     }
 
-    /* Clean Video Showcase Container */
     .video-showcase {
       margin: 12px auto 52px;
       max-width: 920px;
@@ -232,16 +233,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      position: relative;
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
-    }
-
-    .video-showcase video,
-    .video-showcase iframe {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      border: none;
     }
 
     .video-placeholder {
@@ -257,7 +249,6 @@
       margin-bottom: 12px;
     }
 
-    /* Feature Grid */
     .grid-3 {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -302,7 +293,6 @@
       font-size: 0.93rem;
     }
 
-    /* Add-on Store Directory */
     .store-header {
       display: flex;
       flex-wrap: wrap;
@@ -349,6 +339,27 @@
       background: var(--text-main);
       color: var(--bg-base);
       border-color: var(--text-main);
+    }
+
+    .empty-store {
+      background: var(--bg-surface);
+      border: 1px dashed var(--border-dim);
+      border-radius: 22px;
+      padding: 64px 24px;
+      text-align: center;
+      max-width: 640px;
+      margin: 24px auto;
+    }
+
+    .empty-store h3 {
+      font-size: 1.3rem;
+      margin-bottom: 8px;
+    }
+
+    .empty-store p {
+      color: var(--text-dim);
+      font-size: 0.95rem;
+      margin-bottom: 24px;
     }
 
     .addon-grid {
@@ -427,65 +438,6 @@
       color: var(--accent);
     }
 
-    /* .nipoai Creator Studio */
-    .creator-layout {
-      display: grid;
-      grid-template-columns: 1.1fr 0.9fr;
-      gap: 24px;
-      align-items: start;
-    }
-
-    @media (max-width: 860px) {
-      .creator-layout { grid-template-columns: 1fr; }
-    }
-
-    .form-group {
-      margin-bottom: 16px;
-    }
-
-    .form-group label {
-      display: block;
-      font-size: 0.84rem;
-      font-weight: 600;
-      color: var(--text-dim);
-      margin-bottom: 6px;
-    }
-
-    .form-control {
-      width: 100%;
-      background: var(--bg-input);
-      border: 1px solid var(--border-dim);
-      color: var(--text-main);
-      padding: 11px 14px;
-      border-radius: 12px;
-      font-size: 0.92rem;
-      outline: none;
-    }
-
-    .form-control:focus {
-      border-color: var(--accent);
-    }
-
-    textarea.form-control {
-      min-height: 88px;
-      resize: vertical;
-    }
-
-    .code-preview {
-      background: #0b0b0f;
-      border: 1px solid var(--border-dim);
-      border-radius: 16px;
-      padding: 18px;
-      font-family: 'Fira Code', 'Consolas', monospace;
-      font-size: 0.83rem;
-      color: #8ee8a8;
-      white-space: pre-wrap;
-      word-break: break-word;
-      max-height: 460px;
-      overflow-y: auto;
-      margin-bottom: 16px;
-    }
-
     footer {
       border-top: 1px solid var(--border-dim);
       text-align: center;
@@ -497,7 +449,6 @@
 </head>
 <body>
 
-  <!-- Top Navigation -->
   <nav>
     <div class="brand" onclick="switchSection('home')">
       <img src="nipo_light.png" alt="Nipo Logo" />
@@ -507,15 +458,14 @@
     <div class="nav-tabs">
       <button class="nav-tab active" id="tab-home" onclick="switchSection('home')">Overview</button>
       <button class="nav-tab" id="tab-addons" onclick="switchSection('addons')">Add-ons</button>
-      <button class="nav-tab" id="tab-creator" onclick="switchSection('creator')">.nipoai Creator</button>
     </div>
 
-    <a class="nav-cta" href="https://github.com" target="_blank">GitHub ↗</a>
+    <div class="nav-actions">
+      <a class="nav-dev" href="developer.html">Developer Studio ↗</a>
+    </div>
   </nav>
 
-  <!-- ===================================================================== -->
   <!-- SECTION 1: HOME / OVERVIEW -->
-  <!-- ===================================================================== -->
   <section id="sec-home" class="page-section active">
     <div class="hero">
       <div class="badge">● Non-Blocking Roblox Studio Co-Builder</div>
@@ -526,7 +476,6 @@
       </p>
 
       <div class="hero-buttons">
-        <!-- Replace href with your Roblox Creator Store plugin URL once published -->
         <a class="btn-primary" href="https://roblox.com" target="_blank">
           Install on Roblox Creator Store
         </a>
@@ -536,7 +485,6 @@
       </div>
     </div>
 
-    <!-- Video Showcase Frame (Drop demo.mp4 in docs/ or replace with an <iframe> embed) -->
     <div class="video-showcase">
       <div class="video-placeholder">
         <img src="nipo_light.png" alt="Nipo Demo" />
@@ -564,14 +512,12 @@
     </div>
   </section>
 
-  <!-- ===================================================================== -->
-  <!-- SECTION 2: ADD-ONS DIRECTORY -->
-  <!-- ===================================================================== -->
+  <!-- SECTION 2: ADD-ONS DIRECTORY (Loads dynamically from addons.json) -->
   <section id="sec-addons" class="page-section">
     <div class="store-header">
       <div>
         <h2 style="font-size: 1.9rem; font-weight: 800;">Add-ons</h2>
-        <p style="color: var(--text-dim); font-size: 0.95rem;">Extend Nipo with new AI providers, Luau skills, desktop software bridges, and web services.</p>
+        <p style="color: var(--text-dim); font-size: 0.95rem;">Extend Nipo with AI providers, Luau skills, desktop software bridges, and web services.</p>
       </div>
       <input type="text" id="addonSearch" class="search-input" placeholder="Search add-ons..." oninput="renderAddons()" />
     </div>
@@ -584,143 +530,15 @@
       <button class="cat-pill" onclick="filterCategory('service', this)">Services</button>
     </div>
 
-    <div class="addon-grid" id="addonGrid"></div>
-  </section>
-
-  <!-- ===================================================================== -->
-  <!-- SECTION 3: .NIPOAI ADD-ON CREATOR STUDIO -->
-  <!-- ===================================================================== -->
-  <section id="sec-creator" class="page-section">
-    <div style="margin-bottom: 28px;">
-      <h2 style="font-size: 1.9rem; font-weight: 800;">.nipoai Add-on Creator</h2>
-      <p style="color: var(--text-dim); font-size: 0.95rem;">
-        Generate a <code>manifest.nipoai</code> file, upload it to any public GitHub repository, and paste your repo link into Nipo's Add-on Store.
-      </p>
-    </div>
-
-    <div class="creator-layout">
-      <div class="card">
-        <div class="form-group">
-          <label>Add-on Name</label>
-          <input type="text" id="cName" class="form-control" value="ByteDance Doubao Pro" oninput="updateManifest()" />
-        </div>
-
-        <div class="form-group">
-          <label>Category</label>
-          <select id="cCategory" class="form-control" onchange="toggleCategoryFields(); updateManifest();">
-            <option value="provider">Provider (Custom AI Model / API Endpoint)</option>
-            <option value="skill">Skill (Luau Architecture / Prompt Rules)</option>
-            <option value="software">Software Bridge (Blender / Local App via NipoHelper)</option>
-            <option value="service">Service (GitHub / Hugging Face / External API)</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label>Author (GitHub Username)</label>
-          <input type="text" id="cAuthor" class="form-control" value="m-boy25" oninput="updateManifest()" />
-        </div>
-
-        <div class="form-group">
-          <label>Description</label>
-          <input type="text" id="cDesc" class="form-control" value="Fast Luau code generation and spatial reasoning via ByteDance API." oninput="updateManifest()" />
-        </div>
-
-        <div class="form-group">
-          <label>Roblox Icon Asset ID</label>
-          <input type="text" id="cIcon" class="form-control" value="rbxassetid://6034287594" oninput="updateManifest()" />
-        </div>
-
-        <div id="field-endpoint" class="form-group">
-          <label>API Endpoint URL</label>
-          <input type="text" id="cEndpoint" class="form-control" value="https://volces.com" oninput="updateManifest()" />
-        </div>
-
-        <div id="field-model" class="form-group">
-          <label>Model ID</label>
-          <input type="text" id="cModel" class="form-control" value="doubao-pro-32k" oninput="updateManifest()" />
-        </div>
-
-        <div id="field-command" class="form-group" style="display:none;">
-          <label>Local CLI / Bridge Command (Runs via NipoHelper.exe)</label>
-          <input type="text" id="cCommand" class="form-control" value="blender --background --python export_to_nipo.py" oninput="updateManifest()" />
-        </div>
-
-        <div id="field-prompt" class="form-group">
-          <label>System Prompt / Skill Instructions</label>
-          <textarea id="cPrompt" class="form-control" oninput="updateManifest()">Always structure modular Luau scripts cleanly with strict type annotations.</textarea>
-        </div>
-      </div>
-
-      <div class="card">
-        <label style="display:block; font-size:0.84rem; font-weight:600; color:var(--text-dim); margin-bottom:10px;">
-          Live <code>manifest.nipoai</code> Preview
-        </label>
-        <div class="code-preview" id="jsonPreview"></div>
-
-        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-          <button class="btn-primary" onclick="downloadNipoai()">Download manifest.nipoai</button>
-          <button class="btn-secondary" id="copyJsonBtn" onclick="copyManifestJson()">Copy JSON</button>
-        </div>
-      </div>
-    </div>
+    <div id="addonContainer"></div>
   </section>
 
   <footer>
-    Built by <strong>m-boy25</strong> • Nipo for Roblox Studio • Open-Source Companion &amp; Add-on Ecosystem
+    Built by <strong>m-boy25</strong> • Nipo for Roblox Studio • <a href="developer.html" style="color: var(--accent); text-decoration: none;">Developer Studio</a>
   </footer>
 
   <script>
-    const FEATURED_ADDONS = [
-      {
-        id: "bytedance-doubao",
-        name: "ByteDance Doubao",
-        category: "provider",
-        icon: "BD",
-        desc: "Connect ByteDance Seed & Doubao models for rapid Luau generation.",
-        repo: "https://github.com"
-      },
-      {
-        id: "blender-bridge",
-        name: "Blender 3D Bridge",
-        category: "software",
-        icon: "BL",
-        desc: "Export selected Blender meshes straight into ServerStorage._NipoStaging.",
-        repo: "https://github.com"
-      },
-      {
-        id: "github-sync",
-        name: "GitHub Repo Sync",
-        category: "service",
-        icon: "GH",
-        desc: "Push and pull generated Luau scripts directly with your GitHub repositories.",
-        repo: "https://github.com"
-      },
-      {
-        id: "knit-architect",
-        name: "Modular Luau Architect",
-        category: "skill",
-        icon: "LU",
-        desc: "Teaches Nipo strict Services, Controllers, and clean client-server networking.",
-        repo: "https://github.com"
-      },
-      {
-        id: "huggingface-assets",
-        name: "Hugging Face Decals & Audio",
-        category: "service",
-        icon: "HF",
-        desc: "Generate transparent 2D decals and MusicGen sound effects inside Studio.",
-        repo: "https://github.com"
-      },
-      {
-        id: "ollama-local",
-        name: "Ollama Local Models",
-        category: "provider",
-        icon: "OL",
-        desc: "Run Qwen-Coder or Llama offline on your own GPU via NipoHelper.",
-        repo: "https://github.com"
-      }
-    ];
-
+    let allAddons = [];
     let activeCategory = "all";
 
     function switchSection(sec) {
@@ -737,31 +555,65 @@
       renderAddons();
     }
 
+    async function loadRegistry() {
+      try {
+        const res = await fetch("addons.json?t=" + Date.now());
+        if (res.ok) {
+          allAddons = await res.json();
+        }
+      } catch (e) {
+        allAddons = [];
+      }
+      renderAddons();
+    }
+
     function renderAddons() {
       const q = document.getElementById("addonSearch").value.toLowerCase();
-      const grid = document.getElementById("addonGrid");
-      grid.innerHTML = "";
+      const container = document.getElementById("addonContainer");
 
-      FEATURED_ADDONS.filter(item => {
+      const filtered = allAddons.filter(item => {
         const matchCat = activeCategory === "all" || item.category === activeCategory;
-        const matchText = item.name.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q);
+        const matchText = (item.name || "").toLowerCase().includes(q) || (item.description || "").toLowerCase().includes(q);
         return matchCat && matchText;
-      }).forEach(item => {
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="empty-store">
+            <h3>No add-ons published yet</h3>
+            <p>
+              The add-on registry is brand new! Build and compile the very first <code>.nipoai</code> add-on package
+              using our browser IDE and publish it straight to GitHub.
+            </p>
+            <a class="btn-primary" href="developer.html">Open .nipoai Developer Studio ↗</a>
+          </div>
+        `;
+        return;
+      }
+
+      const grid = document.createElement("div");
+      grid.className = "addon-grid";
+
+      filtered.forEach(item => {
+        const initials = (item.name || "NP").slice(0, 2).toUpperCase();
         const card = document.createElement("div");
         card.className = "addon-card";
         card.innerHTML = `
           <div class="addon-left">
-            <div class="addon-badge">${item.icon}</div>
+            <div class="addon-badge">${initials}</div>
             <div class="addon-meta">
               <h4>${item.name}</h4>
-              <p>${item.desc}</p>
-              <span class="addon-tag">${item.category}</span>
+              <p>${item.description}</p>
+              <span class="addon-tag">${item.category} • by ${item.author || "community"}</span>
             </div>
           </div>
-          <button class="copy-btn" title="Copy GitHub Install URL" onclick="copyRepo('${item.repo}', this)">+</button>
+          <button class="copy-btn" title="Copy GitHub Repo URL" onclick="copyRepo('${item.repo}', this)">+</button>
         `;
         grid.appendChild(card);
       });
+
+      container.innerHTML = "";
+      container.appendChild(grid);
     }
 
     function copyRepo(url, btn) {
@@ -776,72 +628,7 @@
       }, 1400);
     }
 
-    function toggleCategoryFields() {
-      const cat = document.getElementById("cCategory").value;
-      document.getElementById("field-endpoint").style.display = (cat === "provider" || cat === "service") ? "block" : "none";
-      document.getElementById("field-model").style.display = (cat === "provider") ? "block" : "none";
-      document.getElementById("field-command").style.display = (cat === "software") ? "block" : "none";
-    }
-
-    function buildManifestObject() {
-      const name = document.getElementById("cName").value.trim() || "Untitled Add-on";
-      const cat = document.getElementById("cCategory").value;
-      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-
-      const cfg = {};
-      if (cat === "provider" || cat === "service") {
-        cfg.endpoint = document.getElementById("cEndpoint").value.trim();
-        cfg.needs_key = true;
-      }
-      if (cat === "provider") {
-        cfg.model = document.getElementById("cModel").value.trim();
-      }
-      if (cat === "software") {
-        cfg.command = document.getElementById("cCommand").value.trim();
-      }
-      const promptVal = document.getElementById("cPrompt").value.trim();
-      if (promptVal) {
-        cfg.system_prompt_addon = promptVal;
-      }
-
-      return {
-        manifest_version: 1,
-        id: slug,
-        name: name,
-        category: cat,
-        author: document.getElementById("cAuthor").value.trim() || "community",
-        version: "1.0.0",
-        description: document.getElementById("cDesc").value.trim(),
-        icon_id: document.getElementById("cIcon").value.trim() || "rbxassetid://6034287594",
-        requires_helper: (cat === "software"),
-        config: cfg
-      };
-    }
-
-    function updateManifest() {
-      const jsonStr = JSON.stringify(buildManifestObject(), null, 2);
-      document.getElementById("jsonPreview").textContent = jsonStr;
-    }
-
-    function downloadNipoai() {
-      const jsonStr = JSON.stringify(buildManifestObject(), null, 2);
-      const blob = new Blob([jsonStr], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "manifest.nipoai";
-      a.click();
-    }
-
-    function copyManifestJson() {
-      const jsonStr = JSON.stringify(buildManifestObject(), null, 2);
-      navigator.clipboard.writeText(jsonStr);
-      const btn = document.getElementById("copyJsonBtn");
-      btn.textContent = "Copied ✓";
-      setTimeout(() => btn.textContent = "Copy JSON", 1400);
-    }
-
-    renderAddons();
-    updateManifest();
+    loadRegistry();
   </script>
 </body>
 </html>
