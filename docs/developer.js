@@ -1,12 +1,46 @@
 const SUPABASE_URL = "https://" + "gwmkqldgfsrywaelsglz." + "supabase.co";
 const SUPABASE_KEY = "sb_publishable_GVfOUGQ5n8ziJhVnFGwbMw_HZna1g4U";
 const GH_API = "https://" + "api." + "github.com";
-const GROQ_API = "https://" + "api." + "groq.com";
+
+const DEV_PROVIDERS = [
+  {
+    id: "opencode",
+    name: "OpenCode Zen (Free)",
+    badge: "FREE • NO KEY REQUIRED",
+    desc: "Uses OpenCode's free public endpoint (big-pickle / deepseek). Optional API key supported.",
+    endpoint: "https://" + "opencode." + "ai/zen/v1/chat/completions",
+    model: "big-pickle",
+    needsKey: false,
+    placeholder: "Optional OpenCode key (leave blank for free tier)..."
+  },
+  {
+    id: "openrouter",
+    name: "OpenRouter (Free Router)",
+    badge: "FREE ROUTER",
+    desc: "Routes automatically to the best available free coding models via openrouter/free.",
+    endpoint: "https://" + "openrouter." + "ai/api/v1/chat/completions",
+    model: "openrouter/free",
+    needsKey: true,
+    placeholder: "Paste OpenRouter API key (sk-or-v1-...)..."
+  },
+  {
+    id: "cerebras",
+    name: "Cerebras Cloud (Free Tier)",
+    badge: "ULTRA-FAST FREE",
+    desc: "High-speed inference on Qwen-3-32B with a free Cerebras developer key.",
+    endpoint: "https://" + "api." + "cerebras.ai/v1/chat/completions",
+    model: "qwen-3-32b",
+    needsKey: true,
+    placeholder: "Paste Cerebras API key (csk-...)..."
+  }
+];
 
 let sb = null;
 let ghToken = "";
 let ghUser = null;
-let aiKey = localStorage.getItem("nipo_dev_ai_key") || "";
+
+let activeProviderId = localStorage.getItem("nipo_dev_provider") || "opencode";
+let providerKeys = JSON.parse(localStorage.getItem("nipo_dev_prov_keys") || "{}");
 let defaultVis = localStorage.getItem("nipo_dev_default_vis") || "public";
 let autoCopyRepo = (localStorage.getItem("nipo_dev_auto_copy") !== "false");
 
@@ -26,6 +60,15 @@ function showToast(msg) {
   t.textContent = msg;
   t.style.display = "block";
   setTimeout(() => t.style.display = "none", 3400);
+}
+
+function getActiveProvider() {
+  return DEV_PROVIDERS.find(p => p.id === activeProviderId) || DEV_PROVIDERS[0];
+}
+
+function updateIdeProviderBadge() {
+  const tag = document.getElementById("ideActiveProvTag");
+  if (tag) tag.textContent = getActiveProvider().name + " ⚙";
 }
 
 function showView(name) {
@@ -55,11 +98,64 @@ function openProfileView() {
   showView("profile");
 }
 
-function openSettingsView() {
-  document.getElementById("accAiKey").value = aiKey;
+function switchSettingsTab(tabName) {
+  document.querySelectorAll(".set-nav-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".set-tab-pane").forEach(p => p.classList.remove("active"));
+  document.getElementById("snav-" + tabName).classList.add("active");
+  document.getElementById("stab-" + tabName).classList.add("active");
+}
+
+function renderProviderCards() {
+  const wrap = document.getElementById("providerCardsContainer");
+  if (!wrap) return;
+  wrap.innerHTML = "";
+
+  DEV_PROVIDERS.forEach(p => {
+    const isSel = (p.id === activeProviderId);
+    const card = document.createElement("div");
+    card.className = "prov-card" + (isSel ? " selected" : "");
+    card.innerHTML = `
+      <div class="prov-top">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <strong style="font-size:0.96rem;">${p.name}</strong>
+          <span class="prov-badge">${p.badge}</span>
+        </div>
+        <button class="btn ${isSel ? "btn-primary" : ""}" style="padding:5px 12px; font-size:0.78rem;" onclick="selectDevProvider('${p.id}')">
+          ${isSel ? "Active" : "Select"}
+        </button>
+      </div>
+      <p style="color:var(--text-dim); font-size:0.83rem; margin-bottom:10px;">${p.desc}</p>
+      <input type="password" class="input" placeholder="${p.placeholder}" value="${providerKeys[p.id] || ""}" oninput="providerKeys['${p.id}'] = this.value" />
+    `;
+    wrap.appendChild(card);
+  });
+}
+
+function selectDevProvider(id) {
+  activeProviderId = id;
+  localStorage.setItem("nipo_dev_provider", id);
+  renderProviderCards();
+  updateIdeProviderBadge();
+}
+
+function openSettingsView(initialTab) {
   document.getElementById("setDefaultVis").value = defaultVis;
   document.getElementById("setAutoCopy").checked = autoCopyRepo;
+  renderProviderCards();
+  switchSettingsTab(initialTab || "general");
   showView("settings");
+}
+
+function saveAccountSettings() {
+  defaultVis = document.getElementById("setDefaultVis").value;
+  autoCopyRepo = document.getElementById("setAutoCopy").checked;
+
+  localStorage.setItem("nipo_dev_provider", activeProviderId);
+  localStorage.setItem("nipo_dev_prov_keys", JSON.stringify(providerKeys));
+  localStorage.setItem("nipo_dev_default_vis", defaultVis);
+  localStorage.setItem("nipo_dev_auto_copy", String(autoCopyRepo));
+  updateIdeProviderBadge();
+  showToast("Saved Developer Settings!");
 }
 
 async function signInWithGitHub() {
@@ -88,21 +184,10 @@ async function signOutUser() {
   showView("landing");
 }
 
-function saveAccountSettings() {
-  aiKey = document.getElementById("accAiKey").value.trim();
-  defaultVis = document.getElementById("setDefaultVis").value;
-  autoCopyRepo = document.getElementById("setAutoCopy").checked;
-
-  localStorage.setItem("nipo_dev_ai_key", aiKey);
-  localStorage.setItem("nipo_dev_default_vis", defaultVis);
-  localStorage.setItem("nipo_dev_auto_copy", String(autoCopyRepo));
-  showToast("Saved Developer Settings!");
-}
-
 // --- GDPR ART. 17: RIGHT TO ERASURE ---
 async function deleteDeveloperAccount() {
   const firstConfirm = confirm(
-    "GDPR Account Erasure: This will permanently delete all your add-on listings from Nipo's Store database, clear your browser credentials, and sign you out. (Your GitHub repositories will remain intact unless you delete them individually.) Continue?"
+    "GDPR Account Erasure: This will permanently delete all your add-on listings from Nipo's Store database, clear your browser credentials, and sign you out. Continue?"
   );
   if (!firstConfirm) return;
 
@@ -111,14 +196,15 @@ async function deleteDeveloperAccount() {
     await sb.auth.signOut();
   }
 
-  localStorage.removeItem("nipo_dev_ai_key");
+  localStorage.removeItem("nipo_dev_provider");
+  localStorage.removeItem("nipo_dev_prov_keys");
   localStorage.removeItem("nipo_provider_tok");
   localStorage.removeItem("nipo_dev_default_vis");
   localStorage.removeItem("nipo_dev_auto_copy");
 
   ghToken = "";
   ghUser = null;
-  aiKey = "";
+  providerKeys = {};
   document.getElementById("navGuest").style.display = "flex";
   document.getElementById("navAuthed").style.display = "none";
   showView("landing");
@@ -309,6 +395,7 @@ function loadPackageIntoIDE(pkg, repoName) {
   document.getElementById("ideDesc").value = m.description || "";
   document.getElementById("ideTitleDisplay").textContent = m.name || "Untitled Add-on";
   updateVisBadge(m.visibility || defaultVis);
+  updateIdeProviderBadge();
 
   switchIdeFile("manifest.json");
   showView("ide");
@@ -483,9 +570,13 @@ async function runIdeAi(overridePrompt) {
   const box = document.getElementById("aiPromptBox");
   const userText = overridePrompt || box.value.trim();
   if (!userText) return;
-  if (!aiKey) {
-    showToast("Add your Groq API key in Profile → Settings first!");
-    openSettingsView();
+
+  const prov = getActiveProvider();
+  const key = (providerKeys[prov.id] || "").trim();
+
+  if (prov.needsKey && !key) {
+    showToast(`Add your ${prov.name} key in Settings → AI Providers!`);
+    openSettingsView("providers");
     return;
   }
 
@@ -494,14 +585,17 @@ async function runIdeAi(overridePrompt) {
   if (!overridePrompt) box.value = "";
   feed.scrollTop = feed.scrollHeight;
 
+  const headers = { "Content-Type": "application/json" };
+  if (key) headers["Authorization"] = "Bearer " + key;
+
   if (aiMode === "plan") {
     const sys = "You are Nipo Add-on Architect in PLAN mode. Outline a concise technical plan (manifest config, Luau hooks, and Python helper functions if needed) for the requested Roblox Studio Nipo add-on. Do NOT output raw JSON files yet—just the clean architecture plan.";
     try {
-      const res = await fetch(GROQ_API + "/openai/v1/chat/completions", {
+      const res = await fetch(prov.endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + aiKey },
+        headers: headers,
         body: JSON.stringify({
-          model: "openai/gpt-oss-120b",
+          model: prov.model,
           messages: [{ role: "system", content: sys }, { role: "user", content: userText }],
           temperature: 0.3
         })
@@ -514,16 +608,16 @@ async function runIdeAi(overridePrompt) {
       feed.appendChild(div);
       feed.scrollTop = feed.scrollHeight;
     } catch (e) {
-      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">AI request failed. Check your API key in Profile → Settings.</div>`;
+      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">AI request failed via ${prov.name}. Check Settings → AI Providers.</div>`;
     }
   } else {
     const sys = `You are Nipo Add-on Builder in ACT mode. Return ONLY valid JSON with keys: "manifest" (object with manifest_version, id, name, category [provider|skill|software|service], visibility ["${defaultVis}"], author, version, description, icon_id, requires_helper, config), "plugin_luau" (string), and "helper_py" (string). No markdown fences.`;
     try {
-      const res = await fetch(GROQ_API + "/openai/v1/chat/completions", {
+      const res = await fetch(prov.endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + aiKey },
+        headers: headers,
         body: JSON.stringify({
-          model: "openai/gpt-oss-120b",
+          model: prov.model,
           messages: [{ role: "system", content: sys }, { role: "user", content: userText }],
           temperature: 0.2
         })
@@ -539,7 +633,7 @@ async function runIdeAi(overridePrompt) {
       feed.innerHTML += `<div class="bubble-ai">✔ Applied changes to <strong>manifest.json</strong>, <strong>plugin.luau</strong>, and <strong>helper.py</strong>!</div>`;
       feed.scrollTop = feed.scrollHeight;
     } catch (e) {
-      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">Failed to apply Act changes.</div>`;
+      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">Failed to apply Act changes via ${prov.name}.</div>`;
     }
   }
 }
@@ -549,6 +643,7 @@ function executeLastPlan() {
   runIdeAi("Implement this exact architecture plan:\n" + lastPlanText);
 }
 
+updateIdeProviderBadge();
 window.loadSupabase(function() {
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   initAuthSession();
