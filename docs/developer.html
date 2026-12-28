@@ -7,11 +7,11 @@
   <link rel="icon" type="image/png" href="nipo_light.png" />
   <style>
     :root {
-      --bg-base: #0c0c10;
-      --bg-panel: #13131a;
-      --bg-card: #191922;
-      --bg-input: #0f0f15;
-      --border-dim: #262633;
+      --bg-base: #0a0a0c;
+      --bg-panel: #111116;
+      --bg-card: #17171f;
+      --bg-input: #0e0e13;
+      --border-dim: #242430;
       --mint-start: #6ed782;
       --emerald-end: #2daf69;
       --accent: #44c376;
@@ -67,18 +67,18 @@
     .dash-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 28px; }
     .addon-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
     .addon-item { background: var(--bg-panel); border: 1px solid var(--border-dim); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
-    .vis-badge { font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; text-transform: uppercase; }
+    .vis-badge { font-size: 0.7rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; text-transform: uppercase; }
     .vis-public { background: rgba(68, 195, 118, 0.14); color: var(--accent); border: 1px solid rgba(68, 195, 118, 0.35); }
     .vis-private { background: rgba(224, 168, 82, 0.14); color: var(--warn); border: 1px solid rgba(224, 168, 82, 0.35); }
     .item-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-dim); }
 
     .account-box { max-width: 640px; margin: 48px auto; background: var(--bg-panel); border: 1px solid var(--border-dim); border-radius: 20px; padding: 32px; width: 92%; }
-    .field { margin-bottom: 16px; }
-    .field label { display: block; font-size: 0.82rem; color: var(--text-dim); margin-bottom: 6px; font-weight: 600; }
-    .input, select, textarea { width: 100%; background: var(--bg-input); border: 1px solid var(--border-dim); color: var(--text-main); padding: 10px 12px; border-radius: 10px; font-size: 0.88rem; outline: none; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.8rem; color: var(--text-dim); margin-bottom: 5px; font-weight: 600; }
+    .input, select, textarea { width: 100%; background: var(--bg-input); border: 1px solid var(--border-dim); color: var(--text-main); padding: 9px 12px; border-radius: 10px; font-size: 0.86rem; outline: none; }
     .input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
-    /* Full-Screen Edge-to-Edge Sidebar Settings Shell */
+    /* Full-Screen Edge-to-Edge Sidebar Settings */
     .settings-shell { flex: 1; width: 100%; background: var(--bg-base); display: grid; grid-template-columns: 260px 1fr; min-height: calc(100vh - 58px); }
     @media (max-width: 760px) { .settings-shell { grid-template-columns: 1fr; } }
     .set-sidebar { background: var(--bg-panel); border-right: 1px solid var(--border-dim); padding: 28px 16px; display: flex; flex-direction: column; gap: 6px; }
@@ -87,9 +87,7 @@
     .set-nav-btn:hover { background: rgba(255, 255, 255, 0.03); color: var(--text-main); }
     .set-nav-btn.active { background: var(--bg-card); color: var(--accent); }
     .set-nav-btn.danger-tab.active { color: var(--danger); background: rgba(224, 82, 82, 0.1); }
-
     .set-content { padding: 40px 56px; max-width: 900px; width: 100%; }
-    @media (max-width: 760px) { .set-content { padding: 28px 20px; } }
     .set-tab-pane { display: none; }
     .set-tab-pane.active { display: block; }
 
@@ -102,24 +100,42 @@
     .danger-zone h3 { color: var(--danger); font-size: 1.05rem; margin-bottom: 6px; }
     .danger-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-top: 14px; margin-top: 14px; border-top: 1px solid rgba(224, 82, 82, 0.2); }
 
-    /* IDE */
-    .ide-subbar { height: 48px; background: var(--bg-card); border-bottom: 1px solid var(--border-dim); padding: 0 18px; display: flex; align-items: center; justify-content: space-between; }
-    .ide-grid { flex: 1; display: grid; grid-template-columns: 260px 1fr 340px; height: calc(100vh - 106px); overflow: hidden; }
-    @media (max-width: 980px) { .ide-grid { grid-template-columns: 1fr; height: auto; } }
-    .ide-pane { background: var(--bg-panel); border-right: 1px solid var(--border-dim); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
-    .ide-pane:last-child { border-right: none; border-left: 1px solid var(--border-dim); }
-    .pane-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-dim); font-weight: 700; margin-bottom: 6px; }
-    .file-row { padding: 8px 10px; border-radius: 8px; font-size: 0.84rem; font-weight: 600; color: var(--text-dim); cursor: pointer; display: flex; justify-content: space-between; margin-bottom: 4px; }
+    /* IDE Layout — Clean Studio-Inspired Design */
+    .ide-grid { flex: 1; display: grid; grid-template-columns: 270px 1fr 370px; height: calc(100vh - 58px); overflow: hidden; }
+    @media (max-width: 1024px) { .ide-grid { grid-template-columns: 1fr; height: auto; } }
+    .ide-pane { background: var(--bg-panel); border-right: 1px solid var(--border-dim); padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+    .pane-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-dim); font-weight: 700; margin-bottom: 8px; }
+    .file-row { padding: 9px 12px; border-radius: 10px; font-size: 0.85rem; font-weight: 600; color: var(--text-dim); cursor: pointer; display: flex; justify-content: space-between; margin-bottom: 4px; transition: 0.15s; }
+    .file-row:hover { background: rgba(255,255,255,0.03); color: var(--text-main); }
     .file-row.active { background: rgba(68, 195, 118, 0.14); color: var(--accent); }
-    .editor-wrap { display: flex; flex-direction: column; background: var(--bg-base); }
-    #codeEditor { flex: 1; width: 100%; background: var(--bg-base); color: #b8f5c8; border: none; padding: 18px; font-family: 'Fira Code', 'Consolas', monospace; font-size: 0.88rem; line-height: 1.55; resize: none; outline: none; }
 
-    .mode-switch { display: flex; background: var(--bg-input); padding: 3px; border-radius: 10px; border: 1px solid var(--border-dim); margin-bottom: 10px; }
-    .mode-btn { flex: 1; background: transparent; border: none; color: var(--text-dim); padding: 6px; border-radius: 7px; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
-    .mode-btn.active { background: var(--grad); color: #0a0a0c; }
-    .ai-feed { flex: 1; min-height: 220px; overflow-y: auto; background: var(--bg-input); border: 1px solid var(--border-dim); border-radius: 10px; padding: 10px; font-size: 0.82rem; display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
-    .bubble-user { align-self: flex-end; background: var(--grad); color: #0a0a0c; font-weight: 700; padding: 6px 11px; border-radius: 11px; max-width: 88%; }
-    .bubble-ai { align-self: flex-start; background: var(--bg-card); border: 1px solid var(--border-dim); padding: 8px 10px; border-radius: 10px; max-width: 95%; white-space: pre-wrap; }
+    .editor-wrap { display: flex; flex-direction: column; background: var(--bg-base); }
+    .editor-bar { height: 42px; border-bottom: 1px solid var(--border-dim); padding: 0 18px; display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem; color: var(--text-dim); }
+    #codeEditor { flex: 1; width: 100%; background: var(--bg-base); color: #b8f5c8; border: none; padding: 20px; font-family: 'Fira Code', 'Consolas', monospace; font-size: 0.88rem; line-height: 1.6; resize: none; outline: none; }
+
+    /* Studio-Matching AI Assistant Pane */
+    .ai-studio-pane { background: var(--bg-base); border-left: 1px solid var(--border-dim); padding: 14px; display: flex; flex-direction: column; height: calc(100vh - 58px); }
+    .ai-studio-card { flex: 1; background: var(--bg-base); border: 1.5px solid rgba(68, 195, 118, 0.55); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; overflow: hidden; }
+    .ai-studio-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid var(--border-dim); font-size: 0.84rem; }
+
+    .ai-feed { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 12px; }
+    .bubble-user { align-self: flex-end; background: var(--grad); color: #0a0a0c; font-weight: 700; padding: 8px 14px; border-radius: 14px; font-size: 0.84rem; max-width: 86%; line-height: 1.4; }
+    .bubble-ai { align-self: flex-start; color: var(--text-main); font-size: 0.84rem; line-height: 1.5; max-width: 96%; padding: 4px 2px; }
+    .bubble-ai-dim { color: var(--text-dim); font-size: 0.82rem; }
+
+    /* Studio Input Pill */
+    .studio-input-pill { background: var(--bg-base); border: 1.5px solid var(--accent); border-radius: 18px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+    .studio-input-pill input { background: transparent; border: none; color: var(--text-main); font-size: 0.88rem; outline: none; width: 100%; }
+    .studio-input-pill input::placeholder { color: var(--text-dim); }
+    .pill-bottom { display: flex; justify-content: space-between; align-items: center; }
+
+    .pill-modes { display: flex; gap: 4px; background: var(--bg-panel); padding: 3px; border-radius: 999px; border: 1px solid var(--border-dim); }
+    .pill-mode-btn { background: transparent; border: none; color: var(--text-dim); padding: 4px 12px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; cursor: pointer; }
+    .pill-mode-btn.active { background: var(--grad); color: #0a0a0c; }
+
+    .pill-send-btn { width: 32px; height: 32px; border-radius: 50%; background: var(--grad); border: none; color: #0a0a0c; font-weight: 900; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: transform 0.15s; }
+    .pill-send-btn:hover { transform: scale(1.06); }
+
     .toast { position: fixed; bottom: 18px; right: 18px; background: var(--bg-card); border: 1px solid var(--accent); padding: 10px 16px; border-radius: 12px; font-size: 0.85rem; font-weight: 600; display: none; z-index: 100; }
   </style>
 </head>
@@ -186,7 +202,7 @@
         </div>
         <div class="card">
           <h3>3. Plan &amp; Act AI Co-Builder</h3>
-          <p>Draft your add-on architecture in <strong>Plan</strong> mode first, then switch to <strong>Act</strong> mode using OpenCode, OpenRouter, or free models.</p>
+          <p>Draft your add-on architecture in <strong>Plan</strong> mode first, then switch to <strong>Act</strong> mode to automatically write the manifest, Luau, and Python files.</p>
         </div>
       </div>
     </div>
@@ -314,36 +330,27 @@
     </div>
   </section>
 
-  <!-- VIEW 5: .NIPOAI IDE -->
+  <!-- VIEW 5: CLEAN STUDIO-STYLE .NIPOAI IDE -->
   <section id="view-ide" class="view">
-    <div class="ide-subbar">
-      <div style="display:flex; align-items:center; gap:10px;">
-        <button class="btn" onclick="showView(ghUser ? 'dashboard' : 'landing')">← Studio</button>
-        <strong id="ideTitleDisplay" style="font-size:0.92rem;">New Add-on</strong>
-        <span id="ideVisBadge" class="vis-badge vis-public">public</span>
-      </div>
-
-      <div style="display:flex; align-items:center; gap:8px;">
-        <input type="file" id="unpackInput" accept=".nipoai,.json" style="display:none;" onchange="unpackLocalFile(event)" />
-        <button class="btn" onclick="document.getElementById('unpackInput').click()">Open .nipoai</button>
-        <button class="btn" onclick="downloadCompiledNipoai()">Download .nipoai</button>
-        <button class="btn btn-primary" onclick="publishCurrentProject()">Publish to GitHub &amp; Store</button>
-      </div>
-    </div>
-
     <div class="ide-grid">
+      <!-- Left: Files, Properties & Actions -->
       <div class="ide-pane">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <button class="btn" style="padding:6px 10px; font-size:0.78rem;" onclick="showView(ghUser ? 'dashboard' : 'landing')">← Studio</button>
+          <span id="ideVisBadge" class="vis-badge vis-public">public</span>
+        </div>
+
         <div>
-          <div class="pane-label">Package Structure</div>
+          <div class="pane-label">Files</div>
           <div class="file-row active" id="f-manifest.json" onclick="switchIdeFile('manifest.json')"><span>manifest.json</span><span>META</span></div>
           <div class="file-row" id="f-plugin.luau" onclick="switchIdeFile('plugin.luau')"><span>plugin.luau</span><span>LUAU</span></div>
           <div class="file-row" id="f-helper.py" onclick="switchIdeFile('helper.py')"><span>helper.py</span><span>PY</span></div>
         </div>
 
         <div>
-          <div class="pane-label">Add-on Properties</div>
+          <div class="pane-label">Properties</div>
           <div class="field">
-            <label>Name</label>
+            <label>Add-on Name</label>
             <input class="input" id="ideName" oninput="syncPropsToManifest()" />
           </div>
           <div class="field">
@@ -362,8 +369,8 @@
           <div class="field">
             <label>Visibility</label>
             <select id="ideVis" onchange="syncPropsToManifest()">
-              <option value="public">Public (Listed in Store &amp; Plugin)</option>
-              <option value="private">Private (Unpublished / Hidden)</option>
+              <option value="public">Public (Store &amp; Plugin)</option>
+              <option value="private">Private (Hidden)</option>
             </select>
           </div>
           <div class="field">
@@ -371,31 +378,48 @@
             <input class="input" id="ideDesc" oninput="syncPropsToManifest()" />
           </div>
         </div>
+
+        <div style="margin-top:auto; display:flex; flex-direction:column; gap:8px;">
+          <input type="file" id="unpackInput" accept=".nipoai,.json" style="display:none;" onchange="unpackLocalFile(event)" />
+          <div style="display:flex; gap:6px;">
+            <button class="btn" style="flex:1; justify-content:center;" onclick="document.getElementById('unpackInput').click()">Open</button>
+            <button class="btn" style="flex:1; justify-content:center;" onclick="downloadCompiledNipoai()">Compile</button>
+          </div>
+          <button class="btn btn-primary" style="width:100%; justify-content:center;" onclick="publishCurrentProject()">Publish to GitHub &amp; Store</button>
+        </div>
       </div>
 
+      <!-- Center: Code Editor -->
       <div class="editor-wrap">
+        <div class="editor-bar">
+          <strong id="ideTitleDisplay" style="color:var(--text-main);">My Custom Add-on</strong>
+          <span id="activeFileIndicator">Editing manifest.json</span>
+        </div>
         <textarea id="codeEditor" spellcheck="false" oninput="files[activeFile] = this.value"></textarea>
       </div>
 
-      <div class="ide-pane">
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <span class="pane-label" style="margin:0;">AI Co-Builder</span>
-            <span id="ideActiveProvTag" style="font-size:0.72rem; color:var(--accent); font-weight:700; cursor:pointer;" onclick="openSettingsView('providers')">OpenCode Free ⚙</span>
+      <!-- Right: Studio-Matching AI Co-Builder -->
+      <div class="ai-studio-pane">
+        <div class="ai-studio-card">
+          <div class="ai-studio-header">
+            <span style="color:var(--text-dim); font-weight:600;">ready to build add-on...</span>
+            <span id="ideActiveProvTag" style="color:var(--accent); font-size:0.74rem; font-weight:700; cursor:pointer;" onclick="openSettingsView('providers')">Nipo Free Cloud ⚙</span>
           </div>
-          <div class="mode-switch">
-            <button class="mode-btn active" id="modePlanBtn" onclick="setAiMode('plan')">Plan</button>
-            <button class="mode-btn" id="modeActBtn" onclick="setAiMode('act')">Act</button>
+
+          <div class="ai-feed" id="aiFeed">
+            <div class="bubble-ai bubble-ai-dim">Describe the add-on you want to create—use Plan to outline it or Act to generate the files directly.</div>
           </div>
-        </div>
 
-        <div class="ai-feed" id="aiFeed">
-          <div class="bubble-ai"><strong>Plan Mode:</strong> Describe the add-on you want to create, review the architecture plan, and click <strong>Execute Plan (Act)</strong> to write the files automatically.</div>
-        </div>
-
-        <div style="display:flex; gap:6px;">
-          <input class="input" id="aiPromptBox" placeholder="Describe your add-on..." onkeydown="if(event.key==='Enter') runIdeAi()" />
-          <button class="btn btn-primary" onclick="runIdeAi()">Send</button>
+          <div class="studio-input-pill">
+            <input id="aiPromptBox" placeholder="say something to me..." onkeydown="if(event.key==='Enter') runIdeAi()" />
+            <div class="pill-bottom">
+              <div class="pill-modes">
+                <button class="pill-mode-btn active" id="modePlanBtn" onclick="setAiMode('plan')">Plan</button>
+                <button class="pill-mode-btn" id="modeActBtn" onclick="setAiMode('act')">Act</button>
+              </div>
+              <button class="pill-send-btn" onclick="runIdeAi()" title="Send">↑</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
