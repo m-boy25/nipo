@@ -4,30 +4,30 @@ const GH_API = "https://" + "api." + "github.com";
 
 const DEV_PROVIDERS = [
   {
-    id: "opencode",
-    name: "OpenCode Zen (Free)",
-    badge: "FREE • NO KEY REQUIRED",
-    desc: "Uses OpenCode's free public endpoint (big-pickle / deepseek). Optional API key supported.",
-    endpoint: "https://" + "opencode." + "ai/zen/v1/chat/completions",
-    model: "big-pickle",
+    id: "pollinations",
+    name: "Nipo Free Cloud (Plug & Play)",
+    badge: "NO API KEY NEEDED",
+    desc: "Works out of the box with zero setup or API keys required.",
+    endpoint: "https://" + "text." + "pollinations.ai/openai",
+    model: "openai",
     needsKey: false,
-    placeholder: "Optional OpenCode key (leave blank for free tier)..."
+    placeholder: "No API key required — ready to use!"
   },
   {
     id: "openrouter",
     name: "OpenRouter (Free Router)",
-    badge: "FREE ROUTER",
-    desc: "Routes automatically to the best available free coding models via openrouter/free.",
+    badge: "FREE KEY",
+    desc: "Routes automatically to free coding models via openrouter/free.",
     endpoint: "https://" + "openrouter." + "ai/api/v1/chat/completions",
     model: "openrouter/free",
     needsKey: true,
-    placeholder: "Paste OpenRouter API key (sk-or-v1-...)..."
+    placeholder: "Paste free OpenRouter API key (sk-or-v1-...)..."
   },
   {
     id: "cerebras",
     name: "Cerebras Cloud (Free Tier)",
     badge: "ULTRA-FAST FREE",
-    desc: "High-speed inference on Qwen-3-32B with a free Cerebras developer key.",
+    desc: "High-speed inference on Qwen-3-32B with a free Cerebras key.",
     endpoint: "https://" + "api." + "cerebras.ai/v1/chat/completions",
     model: "qwen-3-32b",
     needsKey: true,
@@ -39,7 +39,8 @@ let sb = null;
 let ghToken = "";
 let ghUser = null;
 
-let activeProviderId = localStorage.getItem("nipo_dev_provider") || "opencode";
+let savedProv = localStorage.getItem("nipo_dev_provider");
+let activeProviderId = DEV_PROVIDERS.some(p => p.id === savedProv) ? savedProv : "pollinations";
 let providerKeys = JSON.parse(localStorage.getItem("nipo_dev_prov_keys") || "{}");
 let defaultVis = localStorage.getItem("nipo_dev_default_vis") || "public";
 let autoCopyRepo = (localStorage.getItem("nipo_dev_auto_copy") !== "false");
@@ -124,8 +125,8 @@ function renderProviderCards() {
           ${isSel ? "Active" : "Select"}
         </button>
       </div>
-      <p style="color:var(--text-dim); font-size:0.83rem; margin-bottom:10px;">${p.desc}</p>
-      <input type="password" class="input" placeholder="${p.placeholder}" value="${providerKeys[p.id] || ""}" oninput="providerKeys['${p.id}'] = this.value" />
+      <p style="color:var(--text-dim); font-size:0.83rem; margin-bottom:${p.needsKey ? "10px" : "0"};">${p.desc}</p>
+      ${p.needsKey ? `<input type="password" class="input" placeholder="${p.placeholder}" value="${providerKeys[p.id] || ""}" oninput="providerKeys['${p.id}'] = this.value" />` : ""}
     `;
     wrap.appendChild(card);
   });
@@ -184,7 +185,6 @@ async function signOutUser() {
   showView("landing");
 }
 
-// --- GDPR ART. 17: RIGHT TO ERASURE ---
 async function deleteDeveloperAccount() {
   const firstConfirm = confirm(
     "GDPR Account Erasure: This will permanently delete all your add-on listings from Nipo's Store database, clear your browser credentials, and sign you out. Continue?"
@@ -600,6 +600,7 @@ async function runIdeAi(overridePrompt) {
           temperature: 0.3
         })
       });
+      if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       lastPlanText = data.choices[0].message.content;
       const div = document.createElement("div");
@@ -608,7 +609,7 @@ async function runIdeAi(overridePrompt) {
       feed.appendChild(div);
       feed.scrollTop = feed.scrollHeight;
     } catch (e) {
-      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">AI request failed via ${prov.name}. Check Settings → AI Providers.</div>`;
+      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">Error via ${prov.name} (${e.message}). Try switching provider in Settings → AI Providers.</div>`;
     }
   } else {
     const sys = `You are Nipo Add-on Builder in ACT mode. Return ONLY valid JSON with keys: "manifest" (object with manifest_version, id, name, category [provider|skill|software|service], visibility ["${defaultVis}"], author, version, description, icon_id, requires_helper, config), "plugin_luau" (string), and "helper_py" (string). No markdown fences.`;
@@ -622,6 +623,7 @@ async function runIdeAi(overridePrompt) {
           temperature: 0.2
         })
       });
+      if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       const fence = String.fromCharCode(96, 96, 96);
       const cleaned = data.choices[0].message.content.split(fence + "json").join("").split(fence).join("").trim();
@@ -633,7 +635,7 @@ async function runIdeAi(overridePrompt) {
       feed.innerHTML += `<div class="bubble-ai">✔ Applied changes to <strong>manifest.json</strong>, <strong>plugin.luau</strong>, and <strong>helper.py</strong>!</div>`;
       feed.scrollTop = feed.scrollHeight;
     } catch (e) {
-      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">Failed to apply Act changes via ${prov.name}.</div>`;
+      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">Error via ${prov.name} (${e.message}).</div>`;
     }
   }
 }
