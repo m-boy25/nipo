@@ -1,9 +1,9 @@
 import subprocess, json, os, sys, re, glob, threading, time, base64, wave, ctypes
 import tkinter as tk
-from tkinter import ttk
 from io import BytesIO
 from fastapi import FastAPI
 from pydantic import BaseModel
+from PIL import Image, ImageDraw, ImageTk
 
 if sys.stdout is None:
     sys.stdout = open(os.devnull, "w")
@@ -23,7 +23,7 @@ def load_prefs():
         with open(CONFIG_FILE, "r", encoding="utf-8") as f:
             return json.load(f)
     except Exception:
-        return {"auto_launch": True, "mic_gain": 14.0, "light_mode": None}
+        return {"auto_launch": True, "mic_gain": 14.0, "theme_mode": "auto"}
 
 def save_prefs(prefs):
     try:
@@ -50,22 +50,29 @@ class Req(BaseModel):
     prompt: str
     image_b64: str | None = None
 
+class ThemeReq(BaseModel):
+    mode: str # "dark", "light", or "auto"
+
 def get_resource_path(filename):
     base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
     return os.path.join(base, filename)
 
-def is_windows_light_mode():
-    if prefs.get("light_mode") is not None:
-        return bool(prefs["light_mode"])
+def get_windows_system_theme():
     if os.name != "nt":
-        return False
+        return "dark"
     try:
         import winreg
         key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
         val, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
-        return val == 1
+        return "light" if val == 1 else "dark"
     except Exception:
-        return False
+        return "dark"
+
+def get_effective_theme():
+    mode = prefs.get("theme_mode", "auto")
+    if mode in ("light", "dark"):
+        return mode
+    return get_windows_system_theme()
 
 def apply_win11_window_style(root, bg_hex, is_light):
     if os.name != "nt":
@@ -74,19 +81,30 @@ def apply_win11_window_style(root, bg_hex, is_light):
         root.update_idletasks()
         hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
         dwmapi = ctypes.windll.dwmapi
-        # 20 = DWMWA_USE_IMMERSIVE_DARK_MODE
         dark_val = ctypes.c_int(0 if is_light else 1)
         dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(dark_val), ctypes.sizeof(dark_val))
-        # 33 = DWMWA_WINDOW_CORNER_PREFERENCE (2 = DWMWCP_ROUND)
         round_val = ctypes.c_int(2)
         dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(round_val), ctypes.sizeof(round_val))
-        # 35 = DWMWA_CAPTION_COLOR (COLORREF is 0x00BBGGRR)
         h = bg_hex.lstrip("#")
         r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
         colorref = ctypes.c_int((b << 16) | (g << 8) | r)
         dwmapi.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(colorref), ctypes.sizeof(colorref))
     except Exception:
         pass
+
+def make_rounded_rect_img(w, h, r, fill_hex, outline_hex=None, outline_w=0):
+    scale = 3
+    img = Image.new("RGBA", (w * scale, h * scale), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    pad = outline_w * scale
+    draw.rounded_rectangle(
+        [pad, pad, w * scale - pad - 1, h * scale - pad - 1],
+        radius=r * scale,
+        fill=fill_hex,
+        outline=outline_hex,
+        width=outline_w * scale if outline_hex else 0
+    )
+    return ImageTk.PhotoImage(img.resize((w, h), Image.Resampling.LANCZOS))
 
 def is_studio_process_running():
     if os.name != "nt":
@@ -143,7 +161,7 @@ def startup_orchestrator():
     else:
         state["last_action"] = "Studio detected! Waiting for plugin..."
 
-# --- VOICE RECORDING, FLOAT32 RMS WAVEFORM & LIVE ROLLING TRANSCRIPTION ---
+# --- VOICE RECORDING & LIVE ROLLING TRANSCRIPTION ---
 def transcribe_frames(frames_copy):
     if not frames_copy:
         return ""
@@ -167,7 +185,7 @@ def transcribe_frames(frames_copy):
 
 def live_preview_worker():
     while state["recording"]:
-        time.sleep(1.6)
+        time.sleep(1.5)
         if not state["recording"] or len(state["audio_frames"]) < 8:
             continue
         snippet = transcribe_frames(list(state["audio_frames"]))
@@ -184,7 +202,6 @@ def record_audio_worker():
             if not state["recording"]:
                 raise sd.CallbackStop()
             state["audio_frames"].append(indata.copy())
-            # Cast int16 -> float32 [-1.0, 1.0] to prevent int16 overflow!
             samples = indata.astype(np.float32) / 32768.0
             rms = float(np.sqrt(np.mean(samples ** 2)))
             gain = float(prefs.get("mic_gain", 14.0))
@@ -257,7 +274,19 @@ def health():
     should_onboard = state["pending_onboarding"]
     if should_onboard:
         state["pending_onboarding"] = False
-    return {"status": "ok", "helper": "NipoHelper", "trigger_onboarding": should_onboard}
+    return {
+        "status": "ok",
+        "helper": "NipoHelper",
+        "trigger_onboarding": should_onboard,
+        "system_theme": get_windows_system_theme()
+    }
+
+@app.post("/theme")
+def set_theme(req: ThemeReq):
+    if req.mode in ("dark", "light", "auto"):
+        prefs["theme_mode"] = req.mode
+        save_prefs(prefs)
+    return {"ok": True, "effective": get_effective_theme()}
 
 @app.get("/canvex-capture")
 def canvex_capture():
@@ -337,165 +366,141 @@ def start_server():
 def start_ui():
     root = tk.Tk()
     root.title("NipoHelper")
-    root.geometry("380x295")
+    root.geometry("360x250")
     root.resizable(False, False)
 
-    theme_state = {"light": is_windows_light_mode()}
-    current_ico = {"file": ""}
+    canvas = tk.Canvas(root, width=360, height=250, highlightthickness=0, bd=0)
+    canvas.pack(fill="both", expand=True)
 
-    main_wrap = tk.Frame(root, padx=16, pady=12)
-    main_wrap.pack(fill="both", expand=True)
+    img_cache = {}
+    current_win_ico = {"file": ""}
+    rendered_theme = {"val": None}
 
-    # Top Header Row
-    top_row = tk.Frame(main_wrap)
-    top_row.pack(fill="x", pady=(0, 8))
-
-    title_lbl = tk.Label(top_row, text="nipo helper", font=("Segoe UI", 14, "bold"))
-    title_lbl.pack(side="left")
-
-    theme_btn = tk.Button(top_row, text="Theme", font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=3, cursor="hand2")
-    theme_btn.pack(side="right")
-
-    # Status Card
-    status_card = tk.Frame(main_wrap, padx=12, pady=10)
-    status_card.pack(fill="x", pady=(0, 10))
-
-    status_lbl = tk.Label(status_card, text=f"● Bridge Ready • localhost:{PORT}", font=("Segoe UI", 9, "bold"))
-    status_lbl.pack(anchor="w")
-
-    studio_lbl = tk.Label(status_card, text="Studio: Waiting for plugin ping...", font=("Segoe UI", 9), wraplength=320, justify="left")
-    studio_lbl.pack(anchor="w", pady=(3, 0))
-
-    # Useful Parameters Card
-    params_card = tk.Frame(main_wrap, padx=12, pady=10)
-    params_card.pack(fill="x", pady=(0, 12))
-
-    auto_var = tk.BooleanVar(value=prefs.get("auto_launch", True))
-    def on_toggle_auto():
-        prefs["auto_launch"] = bool(auto_var.get())
-        save_prefs(prefs)
-
-    auto_chk = tk.Checkbutton(
-        params_card, text="Auto-open latest Roblox experience on startup",
-        variable=auto_var, command=on_toggle_auto, font=("Segoe UI", 9),
-        relief="flat", highlightthickness=0, cursor="hand2"
-    )
-    auto_chk.pack(anchor="w")
-
-    gain_row = tk.Frame(params_card)
-    gain_row.pack(fill="x", pady=(6, 0))
-    gain_lbl = tk.Label(gain_row, text="Mic Boost:", font=("Segoe UI", 9))
-    gain_lbl.pack(side="left")
-
-    gain_val_lbl = tk.Label(gain_row, text=f"{int(prefs.get('mic_gain', 14))}x", font=("Segoe UI", 9, "bold"))
-    gain_val_lbl.pack(side="right")
-
-    def on_gain_change(val):
-        v = float(val)
-        prefs["mic_gain"] = v
-        gain_val_lbl.config(text=f"{int(v)}x")
-        save_prefs(prefs)
-
-    gain_slider = tk.Scale(
-        gain_row, from_=5, to=30, orient="horizontal", showvalue=False,
-        command=on_gain_change, sliderlength=14, width=8, bd=0, highlightthickness=0
-    )
-    gain_slider.set(prefs.get("mic_gain", 14))
-    gain_slider.pack(side="right", fill="x", expand=True, padx=(8, 8))
-
-    # Bottom Action Buttons
-    btn_row = tk.Frame(main_wrap)
-    btn_row.pack(fill="x")
-
-    open_btn = tk.Button(
-        btn_row, text="Open Latest Place", font=("Segoe UI", 9, "bold"),
-        relief="flat", padx=12, pady=6, cursor="hand2",
-        command=lambda: threading.Thread(target=launch_latest_experience, daemon=True).start()
-    )
-    open_btn.pack(side="left")
-
-    quit_btn = tk.Button(
-        btn_row, text="Quit", font=("Segoe UI", 9, "bold"),
-        fg="#E05252", relief="flat", padx=12, pady=6, cursor="hand2",
-        command=lambda: os._exit(0)
-    )
-    quit_btn.pack(side="right")
+    def load_logo_tk(ico_name, size=34):
+        key = f"{ico_name}_{size}"
+        if key in img_cache:
+            return img_cache[key]
+        path = get_resource_path(ico_name)
+        if os.path.exists(path):
+            try:
+                pil_img = Image.open(path).convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
+                tk_img = ImageTk.PhotoImage(pil_img)
+                img_cache[key] = tk_img
+                return tk_img
+            except Exception:
+                pass
+        return None
 
     def set_window_icon(ico_file):
-        if current_ico["file"] == ico_file:
+        if current_win_ico["file"] == ico_file:
             return
         ico_path = get_resource_path(ico_file)
         if os.path.exists(ico_path):
             try:
                 root.iconbitmap(ico_path)
-                current_ico["file"] = ico_file
+                current_win_ico["file"] = ico_file
             except Exception:
                 pass
 
     def is_active():
         return state["busy"] or ((time.time() - state["last_plugin_ping"]) < 5.0)
 
-    def apply_theme():
-        light = theme_state["light"]
-        bg_base  = "#F5F6F8" if light else "#0E0E12"
-        bg_card  = "#FFFFFF" if light else "#16161C"
-        accent   = "#279B5E" if light else "#44C376"  # Eye-saver mint-emerald!
-        fg_main  = "#141418" if light else "#EAEAEF"
-        fg_dim   = "#60606C" if light else "#9494A0"
-        btn_sec  = "#E6E8EC" if light else "#202028"
+    def redraw_all():
+        eff = get_effective_theme()
+        light = (eff == "light")
+        rendered_theme["val"] = eff
+
+        bg_base   = "#F4F6F8" if light else "#0E0E12"
+        bg_card   = "#FFFFFF" if light else "#16161D"
+        border_c  = "#E2E5EC" if light else "#24242E"
+        accent    = "#279B5E" if light else "#44C376"
+        fg_main   = "#14141A" if light else "#EAEAEF"
+        fg_dim    = "#646470" if light else "#9292A0"
+        pill_off  = "#D8DCE4" if light else "#2A2A35"
 
         apply_win11_window_style(root, bg_base, light)
+        canvas.configure(bg=bg_base)
+        canvas.delete("all")
 
-        root.configure(bg=bg_base)
-        main_wrap.configure(bg=bg_base)
-        top_row.configure(bg=bg_base)
-        btn_row.configure(bg=bg_base)
-
-        status_card.configure(bg=bg_card)
-        params_card.configure(bg=bg_card)
-        gain_row.configure(bg=bg_card)
-
-        title_lbl.configure(fg=accent, bg=bg_base)
-        status_lbl.configure(fg=accent, bg=bg_card)
-        studio_lbl.configure(fg=fg_dim, bg=bg_card)
-
-        auto_chk.configure(bg=bg_card, fg=fg_main, selectcolor=bg_card, activebackground=bg_card, activeforeground=fg_main)
-        gain_lbl.configure(bg=bg_card, fg=fg_dim)
-        gain_val_lbl.configure(bg=bg_card, fg=accent)
-        gain_slider.configure(bg=bg_card, troughcolor=btn_sec, activebackground=accent)
-
-        theme_btn.configure(text="Dark" if light else "Light", bg=btn_sec, fg=fg_main)
-        open_btn.configure(bg=accent, fg="#FFFFFF" if light else "#0A0A0C")
-        quit_btn.configure(bg=btn_sec)
-
-        set_window_icon("nipo_green.ico" if is_active() else ("nipo_light.ico" if light else "nipo_dark.ico"))
-
-    def toggle_theme():
-        theme_state["light"] = not theme_state["light"]
-        prefs["light_mode"] = theme_state["light"]
-        save_prefs(prefs)
-        apply_theme()
-
-    theme_btn.configure(command=toggle_theme)
-    apply_theme()
-
-    def refresh_status():
-        if state["server_error"]:
-            status_lbl.config(text="✖ Server Error", fg="#E05252")
-            studio_lbl.config(text=f"{state['server_error']}", fg="#E05252")
-            return
         active = is_active()
-        fg_main = "#141418" if theme_state["light"] else "#EAEAEF"
-        fg_dim  = "#60606C" if theme_state["light"] else "#9494A0"
-        if active:
-            studio_lbl.config(text=f"Studio: ✔ {state['last_action']}" if state["busy"] else "Studio: ✔ Connected / Active", fg=fg_main)
-            set_window_icon("nipo_green.ico")
-        else:
-            studio_lbl.config(text=f"Studio: {state['last_action']}", fg=fg_dim)
-            set_window_icon("nipo_light.ico" if theme_state["light"] else "nipo_dark.ico")
-        root.after(1200, refresh_status)
+        logo_file = "nipo_green.ico" if active else ("nipo_light.ico" if light else "nipo_dark.ico")
+        set_window_icon(logo_file)
 
-    refresh_status()
+        # 1. Top Header: Custom Nipo Logo (instead of text) + Theme Pill Badge
+        logo_tk = load_logo_tk(logo_file, 36)
+        if logo_tk:
+            canvas.create_image(36, 28, image=logo_tk)
+
+        mode_label = f"Theme: {prefs.get('theme_mode', 'auto').capitalize()}"
+        img_cache["badge"] = make_rounded_rect_img(106, 26, 13, bg_card, border_c, 1)
+        canvas.create_image(290, 28, image=img_cache["badge"])
+        canvas.create_text(290, 28, text=mode_label, fill=fg_dim, font=("Segoe UI", 8, "bold"))
+
+        # 2. Rounded Status Card
+        img_cache["card1"] = make_rounded_rect_img(324, 68, 16, bg_card, border_c, 1)
+        canvas.create_image(180, 92, image=img_cache["card1"])
+
+        dot_col = "#E05252" if state["server_error"] else accent
+        canvas.create_oval(34, 71, 42, 79, fill=dot_col, outline="")
+        top_stat = "Server Error" if state["server_error"] else f"Bridge Active • localhost:{PORT}"
+        canvas.create_text(50, 75, text=top_stat, fill=dot_col, font=("Segoe UI", 9, "bold"), anchor="w")
+
+        sub_stat = state["server_error"] or ("Connected to Studio" if active else state["last_action"])
+        canvas.create_text(34, 102, text=sub_stat[:44], fill=fg_main if active else fg_dim, font=("Segoe UI", 9), anchor="w")
+
+        # 3. Rounded Parameters Card (Auto-Open Toggle + Smooth Mic Boost Slider)
+        img_cache["card2"] = make_rounded_rect_img(324, 94, 16, bg_card, border_c, 1)
+        canvas.create_image(180, 186, image=img_cache["card2"])
+
+        canvas.create_text(34, 162, text="Auto-open latest place on launch", fill=fg_main, font=("Segoe UI", 9), anchor="w")
+
+        # Smooth Pill Toggle Switch
+        auto_on = bool(prefs.get("auto_launch", True))
+        img_cache["tog"] = make_rounded_rect_img(42, 22, 11, accent if auto_on else pill_off)
+        tog_item = canvas.create_image(306, 162, image=img_cache["tog"], tags="toggle_auto")
+        knob_x = 315 if auto_on else 297
+        canvas.create_oval(knob_x - 8, 154, knob_x + 8, 170, fill="#FFFFFF", outline="", tags="toggle_auto")
+
+        # Smooth Rounded Slider for Mic Boost
+        gain = float(prefs.get("mic_gain", 14.0))
+        canvas.create_text(34, 204, text="Mic Boost", fill=fg_dim, font=("Segoe UI", 9), anchor="w")
+        canvas.create_text(326, 204, text=f"{int(gain)}x", fill=accent, font=("Segoe UI", 9, "bold"), anchor="e")
+
+        track_x1, track_x2, track_y = 108, 282, 204
+        track_w = track_x2 - track_x1
+        frac = max(0.0, min(1.0, (gain - 5.0) / 25.0))
+        fill_w = max(8, int(track_w * frac))
+
+        img_cache["tr_bg"] = make_rounded_rect_img(track_w, 8, 4, pill_off)
+        canvas.create_image(track_x1 + track_w // 2, track_y, image=img_cache["tr_bg"], tags="slider")
+
+        img_cache["tr_fg"] = make_rounded_rect_img(fill_w, 8, 4, accent)
+        canvas.create_image(track_x1 + fill_w // 2, track_y, image=img_cache["tr_fg"], tags="slider")
+
+        kx = track_x1 + int(track_w * frac)
+        canvas.create_oval(kx - 7, track_y - 7, kx + 7, track_y + 7, fill="#FFFFFF", outline=accent, width=2, tags="slider")
+
+    def handle_click(event):
+        # Toggle Switch Hitbox
+        if 280 <= event.x <= 332 and 148 <= event.y <= 176:
+            prefs["auto_launch"] = not bool(prefs.get("auto_launch", True))
+            save_prefs(prefs)
+            redraw_all()
+        # Slider Click/Drag
+        elif 100 <= event.x <= 290 and 190 <= event.y <= 218:
+            frac = max(0.0, min(1.0, (event.x - 108) / 174.0))
+            prefs["mic_gain"] = round(5.0 + frac * 25.0, 1)
+            save_prefs(prefs)
+            redraw_all()
+
+    canvas.bind("<Button-1>", handle_click)
+    canvas.bind("<B1-Motion>", handle_click)
+
+    def tick():
+        redraw_all()
+        root.after(1200, tick)
+
+    tick()
     root.mainloop()
 
 if __name__ == "__main__":
