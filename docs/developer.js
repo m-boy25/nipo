@@ -7,6 +7,9 @@ let sb = null;
 let ghToken = "";
 let ghUser = null;
 let aiKey = localStorage.getItem("nipo_dev_ai_key") || "";
+let defaultVis = localStorage.getItem("nipo_dev_default_vis") || "public";
+let autoCopyRepo = (localStorage.getItem("nipo_dev_auto_copy") !== "false");
+
 let userAddonRepos = [];
 let aiMode = "plan";
 let lastPlanText = "";
@@ -26,8 +29,37 @@ function showToast(msg) {
 }
 
 function showView(name) {
+  document.getElementById("profileDropdown").classList.remove("open");
   document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
   document.getElementById("view-" + name).classList.add("active");
+}
+
+function toggleProfileMenu(e) {
+  e.stopPropagation();
+  document.getElementById("profileDropdown").classList.toggle("open");
+}
+
+document.addEventListener("click", () => {
+  const menu = document.getElementById("profileDropdown");
+  if (menu) menu.classList.remove("open");
+});
+
+function openProfileView() {
+  if (ghUser) {
+    document.getElementById("profAvatar").src = ghUser.avatar_url;
+    document.getElementById("profName").textContent = "@" + ghUser.login;
+    document.getElementById("profEmail").textContent = ghUser.email || "GitHub OAuth Verified Developer";
+    document.getElementById("profAddonCount").textContent = String(userAddonRepos.length);
+    document.getElementById("profGhLink").href = "https://" + "github." + "com/" + ghUser.login;
+  }
+  showView("profile");
+}
+
+function openSettingsView() {
+  document.getElementById("accAiKey").value = aiKey;
+  document.getElementById("setDefaultVis").value = defaultVis;
+  document.getElementById("setAutoCopy").checked = autoCopyRepo;
+  showView("settings");
 }
 
 async function signInWithGitHub() {
@@ -48,6 +80,7 @@ async function signInWithGitHub() {
 
 async function signOutUser() {
   if (sb) await sb.auth.signOut();
+  localStorage.removeItem("nipo_provider_tok");
   ghToken = "";
   ghUser = null;
   document.getElementById("navGuest").style.display = "flex";
@@ -57,8 +90,39 @@ async function signOutUser() {
 
 function saveAccountSettings() {
   aiKey = document.getElementById("accAiKey").value.trim();
+  defaultVis = document.getElementById("setDefaultVis").value;
+  autoCopyRepo = document.getElementById("setAutoCopy").checked;
+
   localStorage.setItem("nipo_dev_ai_key", aiKey);
-  showToast("Saved Account & API Keys!");
+  localStorage.setItem("nipo_dev_default_vis", defaultVis);
+  localStorage.setItem("nipo_dev_auto_copy", String(autoCopyRepo));
+  showToast("Saved Developer Settings!");
+}
+
+// --- GDPR ART. 17: RIGHT TO ERASURE ---
+async function deleteDeveloperAccount() {
+  const firstConfirm = confirm(
+    "GDPR Account Erasure: This will permanently delete all your add-on listings from Nipo's Store database, clear your browser credentials, and sign you out. (Your GitHub repositories will remain intact unless you delete them individually.) Continue?"
+  );
+  if (!firstConfirm) return;
+
+  if (sb && ghUser) {
+    await sb.from("addons").delete().eq("author", ghUser.login);
+    await sb.auth.signOut();
+  }
+
+  localStorage.removeItem("nipo_dev_ai_key");
+  localStorage.removeItem("nipo_provider_tok");
+  localStorage.removeItem("nipo_dev_default_vis");
+  localStorage.removeItem("nipo_dev_auto_copy");
+
+  ghToken = "";
+  ghUser = null;
+  aiKey = "";
+  document.getElementById("navGuest").style.display = "flex";
+  document.getElementById("navAuthed").style.display = "none";
+  showView("landing");
+  showToast("Your Nipo developer data and session have been permanently erased.");
 }
 
 async function initAuthSession() {
@@ -75,6 +139,7 @@ async function initAuthSession() {
 
   ghUser = {
     login: loginName,
+    email: session.user.email || "",
     avatar_url: meta.avatar_url || "nipo_light.png"
   };
 
@@ -82,7 +147,6 @@ async function initAuthSession() {
   document.getElementById("navAuthed").style.display = "flex";
   document.getElementById("navAvatar").src = ghUser.avatar_url;
   document.getElementById("navUser").textContent = "@" + ghUser.login;
-  document.getElementById("accUsernameDisplay").value = "@" + ghUser.login;
 
   showView("dashboard");
   await refreshMyAddons();
@@ -94,7 +158,7 @@ async function refreshMyAddons() {
   container.innerHTML = `<p style="color:var(--text-dim);">Loading your add-ons...</p>`;
 
   if (!ghToken) {
-    container.innerHTML = `<p style="color:var(--warn);">Session token expired — click <strong>Continue with GitHub</strong> again to manage repositories.</p>`;
+    container.innerHTML = `<p style="color:var(--warn);">Session token expired — sign out and click <strong>Continue with GitHub</strong> again to manage repositories.</p>`;
     return;
   }
 
@@ -241,10 +305,10 @@ function loadPackageIntoIDE(pkg, repoName) {
   document.getElementById("ideName").value = m.name || "Untitled Add-on";
   document.getElementById("ideRepoName").value = repoName || ("nipo-addon-" + (m.id || "custom"));
   document.getElementById("ideCat").value = m.category || "provider";
-  document.getElementById("ideVis").value = m.visibility || "public";
+  document.getElementById("ideVis").value = m.visibility || defaultVis;
   document.getElementById("ideDesc").value = m.description || "";
   document.getElementById("ideTitleDisplay").textContent = m.name || "Untitled Add-on";
-  updateVisBadge(m.visibility || "public");
+  updateVisBadge(m.visibility || defaultVis);
 
   switchIdeFile("manifest.json");
   showView("ide");
@@ -264,7 +328,7 @@ function createNewAddonInIDE() {
       id: "my-custom-addon",
       name: "My Custom Add-on",
       category: "provider",
-      visibility: "public",
+      visibility: defaultVis,
       author: ghUser ? ghUser.login : "community",
       version: "1.0.0",
       description: "Extends Nipo with custom capabilities.",
@@ -397,8 +461,12 @@ async function publishCurrentProject() {
 
   if (put.ok) {
     await syncAddonRowToSupabase(pkg.manifest, htmlUrl);
-    showToast("Published! Repo URL copied to clipboard.");
-    navigator.clipboard.writeText(htmlUrl);
+    if (autoCopyRepo) {
+      navigator.clipboard.writeText(htmlUrl);
+      showToast("Published! Repo URL copied to clipboard.");
+    } else {
+      showToast("Published to GitHub & Nipo Store!");
+    }
     await refreshMyAddons();
   } else {
     showToast("Failed to push addon.nipoai to GitHub.");
@@ -416,8 +484,8 @@ async function runIdeAi(overridePrompt) {
   const userText = overridePrompt || box.value.trim();
   if (!userText) return;
   if (!aiKey) {
-    showToast("Add your Groq API key in Account & Keys first!");
-    showView("account");
+    showToast("Add your Groq API key in Profile → Settings first!");
+    openSettingsView();
     return;
   }
 
@@ -429,7 +497,7 @@ async function runIdeAi(overridePrompt) {
   if (aiMode === "plan") {
     const sys = "You are Nipo Add-on Architect in PLAN mode. Outline a concise technical plan (manifest config, Luau hooks, and Python helper functions if needed) for the requested Roblox Studio Nipo add-on. Do NOT output raw JSON files yet—just the clean architecture plan.";
     try {
-      const res = await fetch(GROQ_API, {
+      const res = await fetch(GROQ_API + "/openai/v1/chat/completions", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + aiKey },
         body: JSON.stringify({
@@ -446,12 +514,12 @@ async function runIdeAi(overridePrompt) {
       feed.appendChild(div);
       feed.scrollTop = feed.scrollHeight;
     } catch (e) {
-      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">AI request failed. Check your API key in Account &amp; Keys.</div>`;
+      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">AI request failed. Check your API key in Profile → Settings.</div>`;
     }
   } else {
-    const sys = `You are Nipo Add-on Builder in ACT mode. Return ONLY valid JSON with keys: "manifest" (object with manifest_version, id, name, category [provider|skill|software|service], visibility ["public"], author, version, description, icon_id, requires_helper, config), "plugin_luau" (string), and "helper_py" (string). No markdown fences.`;
+    const sys = `You are Nipo Add-on Builder in ACT mode. Return ONLY valid JSON with keys: "manifest" (object with manifest_version, id, name, category [provider|skill|software|service], visibility ["${defaultVis}"], author, version, description, icon_id, requires_helper, config), "plugin_luau" (string), and "helper_py" (string). No markdown fences.`;
     try {
-      const res = await fetch(GROQ_API, {
+      const res = await fetch(GROQ_API + "/openai/v1/chat/completions", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + aiKey },
         body: JSON.stringify({
@@ -481,7 +549,6 @@ function executeLastPlan() {
   runIdeAi("Implement this exact architecture plan:\n" + lastPlanText);
 }
 
-document.getElementById("accAiKey").value = aiKey;
 window.loadSupabase(function() {
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   initAuthSession();
