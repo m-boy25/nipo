@@ -72,16 +72,36 @@
     .vis-private { background: rgba(224, 168, 82, 0.14); color: var(--warn); border: 1px solid rgba(224, 168, 82, 0.35); }
     .item-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-dim); }
 
-    .account-box { max-width: 580px; margin: 36px auto; background: var(--bg-panel); border: 1px solid var(--border-dim); border-radius: 20px; padding: 28px; width: 92%; }
+    .account-box { max-width: 540px; margin: 40px auto; background: var(--bg-panel); border: 1px solid var(--border-dim); border-radius: 20px; padding: 28px; width: 92%; }
     .field { margin-bottom: 16px; }
     .field label { display: block; font-size: 0.82rem; color: var(--text-dim); margin-bottom: 6px; font-weight: 600; }
     .input, select, textarea { width: 100%; background: var(--bg-input); border: 1px solid var(--border-dim); color: var(--text-main); padding: 10px 12px; border-radius: 10px; font-size: 0.88rem; outline: none; }
     .input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
-    .danger-zone { margin-top: 28px; border: 1px solid rgba(224, 82, 82, 0.45); background: rgba(224, 82, 82, 0.05); border-radius: 16px; padding: 20px; }
+    /* Sidebar Settings Shell */
+    .settings-shell { max-width: 960px; width: 94%; margin: 36px auto; background: var(--bg-panel); border: 1px solid var(--border-dim); border-radius: 22px; display: grid; grid-template-columns: 230px 1fr; min-height: 520px; overflow: hidden; }
+    @media (max-width: 760px) { .settings-shell { grid-template-columns: 1fr; } }
+    .set-sidebar { background: #101016; border-right: 1px solid var(--border-dim); padding: 20px 14px; display: flex; flex-direction: column; gap: 6px; }
+    .set-sidebar-title { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-dim); font-weight: 700; padding: 0 10px 10px; }
+    .set-nav-btn { background: transparent; border: none; color: var(--text-dim); padding: 10px 12px; border-radius: 10px; font-size: 0.88rem; font-weight: 600; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: 0.15s; }
+    .set-nav-btn:hover { background: rgba(255, 255, 255, 0.03); color: var(--text-main); }
+    .set-nav-btn.active { background: var(--bg-card); color: var(--accent); }
+    .set-nav-btn.danger-tab.active { color: var(--danger); background: rgba(224, 82, 82, 0.1); }
+
+    .set-content { padding: 28px 32px; display: flex; flex-direction: column; justify-content: space-between; }
+    .set-tab-pane { display: none; }
+    .set-tab-pane.active { display: block; }
+
+    .prov-card { background: var(--bg-card); border: 1px solid var(--border-dim); border-radius: 14px; padding: 16px; margin-bottom: 12px; transition: 0.15s; }
+    .prov-card.selected { border-color: var(--accent); }
+    .prov-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .prov-badge { font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; background: rgba(68, 195, 118, 0.14); color: var(--accent); font-weight: 700; }
+
+    .danger-zone { border: 1px solid rgba(224, 82, 82, 0.45); background: rgba(224, 82, 82, 0.05); border-radius: 16px; padding: 22px; }
     .danger-zone h3 { color: var(--danger); font-size: 1.05rem; margin-bottom: 6px; }
     .danger-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-top: 14px; margin-top: 14px; border-top: 1px solid rgba(224, 82, 82, 0.2); }
 
+    /* IDE */
     .ide-subbar { height: 48px; background: var(--bg-card); border-bottom: 1px solid var(--border-dim); padding: 0 18px; display: flex; align-items: center; justify-content: space-between; }
     .ide-grid { flex: 1; display: grid; grid-template-columns: 260px 1fr 340px; height: calc(100vh - 106px); overflow: hidden; }
     @media (max-width: 980px) { .ide-grid { grid-template-columns: 1fr; height: auto; } }
@@ -128,7 +148,7 @@
         </div>
         <div class="dropdown-menu" id="profileDropdown">
           <button class="drop-item" onclick="openProfileView()">Profile</button>
-          <button class="drop-item" onclick="openSettingsView()">Settings</button>
+          <button class="drop-item" onclick="openSettingsView('general')">Settings</button>
           <div class="drop-divider"></div>
           <button class="drop-item drop-danger" onclick="signOutUser()">Sign Out</button>
         </div>
@@ -165,7 +185,7 @@
         </div>
         <div class="card">
           <h3>3. Plan &amp; Act AI Co-Builder</h3>
-          <p>Draft your add-on architecture in <strong>Plan</strong> mode first, then switch to <strong>Act</strong> mode to automatically generate the manifest, Luau, and Python files.</p>
+          <p>Draft your add-on architecture in <strong>Plan</strong> mode first, then switch to <strong>Act</strong> mode using OpenCode, OpenRouter, or free models.</p>
         </div>
       </div>
     </div>
@@ -214,54 +234,83 @@
       </div>
 
       <div style="display:flex; justify-content:flex-end; gap:10px;">
-        <button class="btn" onclick="openSettingsView()">Manage Settings</button>
+        <button class="btn" onclick="openSettingsView('general')">Manage Settings</button>
         <button class="btn btn-primary" onclick="showView('dashboard')">Back to Studio</button>
       </div>
     </div>
   </section>
 
-  <!-- VIEW 4: SETTINGS & GDPR DANGER ZONE -->
+  <!-- VIEW 4: SIDEBAR SETTINGS (GENERAL / AI PROVIDERS / PRIVACY & DANGER ZONE) -->
   <section id="view-settings" class="view">
-    <div class="account-box" style="max-width:640px;">
-      <h2 style="font-size:1.5rem; font-weight:800; margin-bottom:6px;">Developer Settings</h2>
-      <p style="color:var(--text-dim); font-size:0.86rem; margin-bottom:22px;">
-        Configure your AI Co-Builder credentials, default publishing behavior, and privacy preferences.
-      </p>
+    <div class="settings-shell">
+      <aside class="set-sidebar">
+        <div class="set-sidebar-title">Settings</div>
+        <button class="set-nav-btn active" id="snav-general" onclick="switchSettingsTab('general')">General &amp; Publishing</button>
+        <button class="set-nav-btn" id="snav-providers" onclick="switchSettingsTab('providers')">AI Providers (Free)</button>
+        <button class="set-nav-btn danger-tab" id="snav-privacy" onclick="switchSettingsTab('privacy')">Privacy &amp; Danger Zone</button>
+      </aside>
 
-      <div class="field">
-        <label>AI Co-Builder API Key (Groq Cloud — powers Plan &amp; Act in the IDE)</label>
-        <input type="password" class="input" id="accAiKey" placeholder="gsk_..." />
-      </div>
+      <div class="set-content">
+        <!-- Tab 1: General -->
+        <div class="set-tab-pane active" id="stab-general">
+          <h2 style="font-size:1.4rem; font-weight:800; margin-bottom:6px;">General &amp; Publishing</h2>
+          <p style="color:var(--text-dim); font-size:0.86rem; margin-bottom:22px;">
+            Control how new <code>.nipoai</code> projects behave when created or pushed to GitHub.
+          </p>
 
-      <div class="field">
-        <label>Default Visibility for New Add-ons</label>
-        <select id="setDefaultVis">
-          <option value="public">Public (Listed immediately in Nipo Store)</option>
-          <option value="private">Private (Hidden draft until published)</option>
-        </select>
-      </div>
-
-      <div class="field" style="display:flex; align-items:center; gap:10px;">
-        <input type="checkbox" id="setAutoCopy" style="width:16px; height:16px; accent-color:var(--accent);" />
-        <label for="setAutoCopy" style="margin:0; color:var(--text-main);">Automatically copy GitHub repository URL after publishing</label>
-      </div>
-
-      <div style="display:flex; justify-content:flex-end; margin-top:16px;">
-        <button class="btn btn-primary" onclick="saveAccountSettings()">Save Preferences</button>
-      </div>
-
-      <div class="danger-zone">
-        <h3>Danger Zone</h3>
-        <p style="color:var(--text-dim); font-size:0.84rem;">
-          In accordance with EU GDPR regulations, you can permanently erase your Nipo developer account and directory listings at any time.
-        </p>
-
-        <div class="danger-row">
-          <div>
-            <strong style="font-size:0.88rem; color:var(--danger);">Delete Developer Account &amp; Data</strong>
-            <p style="color:var(--text-dim); font-size:0.8rem;">Permanently removes your add-on listings from Nipo's database, clears local keys, and signs you out.</p>
+          <div class="field">
+            <label>Default Visibility for New Add-ons</label>
+            <select id="setDefaultVis">
+              <option value="public">Public (Listed immediately in Nipo Store)</option>
+              <option value="private">Private (Hidden draft until published)</option>
+            </select>
           </div>
-          <button class="btn btn-danger" onclick="deleteDeveloperAccount()">Delete Account</button>
+
+          <div class="field" style="display:flex; align-items:center; gap:10px; margin-top:18px;">
+            <input type="checkbox" id="setAutoCopy" style="width:16px; height:16px; accent-color:var(--accent);" />
+            <label for="setAutoCopy" style="margin:0; color:var(--text-main);">Automatically copy GitHub repository URL after publishing</label>
+          </div>
+
+          <div style="display:flex; justify-content:flex-end; margin-top:24px;">
+            <button class="btn btn-primary" onclick="saveAccountSettings()">Save General Settings</button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Free AI Providers (OpenCode, OpenRouter, Cerebras) -->
+        <div class="set-tab-pane" id="stab-providers">
+          <h2 style="font-size:1.4rem; font-weight:800; margin-bottom:6px;">AI Co-Builder Providers</h2>
+          <p style="color:var(--text-dim); font-size:0.86rem; margin-bottom:18px;">
+            Select the model engine that powers <strong>Plan</strong> and <strong>Act</strong> inside your <code>.nipoai</code> IDE.
+          </p>
+
+          <div id="providerCardsContainer"></div>
+
+          <div style="display:flex; justify-content:flex-end; margin-top:16px;">
+            <button class="btn btn-primary" onclick="saveAccountSettings()">Save Provider Settings</button>
+          </div>
+        </div>
+
+        <!-- Tab 3: Privacy & GDPR Danger Zone -->
+        <div class="set-tab-pane" id="stab-privacy">
+          <h2 style="font-size:1.4rem; font-weight:800; margin-bottom:6px;">Privacy &amp; GDPR</h2>
+          <p style="color:var(--text-dim); font-size:0.86rem; margin-bottom:20px;">
+            Your API keys are saved strictly in your local browser storage and are never uploaded to Nipo servers.
+          </p>
+
+          <div class="danger-zone">
+            <h3>Danger Zone</h3>
+            <p style="color:var(--text-dim); font-size:0.84rem;">
+              In accordance with EU GDPR regulations, you can permanently erase your Nipo developer account and directory listings at any time.
+            </p>
+
+            <div class="danger-row">
+              <div>
+                <strong style="font-size:0.88rem; color:var(--danger);">Delete Developer Account &amp; Data</strong>
+                <p style="color:var(--text-dim); font-size:0.8rem;">Permanently removes your add-on listings from Nipo's database, clears local keys, and signs you out.</p>
+              </div>
+              <button class="btn btn-danger" onclick="deleteDeveloperAccount()">Delete Account</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -332,7 +381,10 @@
 
       <div class="ide-pane">
         <div>
-          <div class="pane-label">AI Add-on Co-Builder</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span class="pane-label" style="margin:0;">AI Co-Builder</span>
+            <span id="ideActiveProvTag" style="font-size:0.72rem; color:var(--accent); font-weight:700; cursor:pointer;" onclick="openSettingsView('providers')">OpenCode Free ⚙</span>
+          </div>
           <div class="mode-switch">
             <button class="mode-btn active" id="modePlanBtn" onclick="setAiMode('plan')">Plan</button>
             <button class="mode-btn" id="modeActBtn" onclick="setAiMode('act')">Act</button>
