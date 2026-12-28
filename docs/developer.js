@@ -440,6 +440,8 @@ function switchIdeFile(fname) {
   document.getElementById("codeEditor").value = files[fname] || "";
   document.querySelectorAll(".file-row").forEach(r => r.classList.remove("active"));
   document.getElementById("f-" + fname).classList.add("active");
+  const ind = document.getElementById("activeFileIndicator");
+  if (ind) ind.textContent = "Editing " + fname;
 }
 
 function syncPropsToManifest() {
@@ -566,6 +568,16 @@ function setAiMode(mode) {
   document.getElementById("modeActBtn").classList.toggle("active", mode === "act");
 }
 
+function cleanAiText(raw) {
+  const fence = String.fromCharCode(96, 96, 96);
+  return raw
+    .split(fence + "json").join("")
+    .split(fence).join("")
+    .replace(/#{1,6}\s*/g, "")
+    .replace(/\*\*/g, "")
+    .trim();
+}
+
 async function runIdeAi(overridePrompt) {
   const box = document.getElementById("aiPromptBox");
   const userText = overridePrompt || box.value.trim();
@@ -588,8 +600,10 @@ async function runIdeAi(overridePrompt) {
   const headers = { "Content-Type": "application/json" };
   if (key) headers["Authorization"] = "Bearer " + key;
 
+  const schemaContext = `Nipo .nipoai add-ons have 3 files: 1) manifest.json with fields {manifest_version: 1, id, name, category ("provider"|"skill"|"software"|"service"), visibility ("public"|"private"), author, version, description, icon_id, requires_helper, config: {endpoint, model, needs_key, system_prompt_addon}}, 2) plugin.luau (Roblox Studio Lua hooks), 3) helper.py (optional local Python bridge for NipoHelper.exe).`;
+
   if (aiMode === "plan") {
-    const sys = "You are Nipo Add-on Architect in PLAN mode. Outline a concise technical plan (manifest config, Luau hooks, and Python helper functions if needed) for the requested Roblox Studio Nipo add-on. Do NOT output raw JSON files yet—just the clean architecture plan.";
+    const sys = `You are Nipo's concise Add-on Architect. ${schemaContext} Reply in 3 short, plain-text sentences explaining what you will configure in manifest.json, plugin.luau, and helper.py. Do NOT write code blocks, JSON, hashtags, or bold asterisks.`;
     try {
       const res = await fetch(prov.endpoint, {
         method: "POST",
@@ -602,17 +616,17 @@ async function runIdeAi(overridePrompt) {
       });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
-      lastPlanText = data.choices[0].message.content;
+      lastPlanText = cleanAiText(data.choices[0].message.content);
       const div = document.createElement("div");
       div.className = "bubble-ai";
-      div.innerHTML = `${lastPlanText}<br><br><button class="btn btn-primary" style="padding:5px 10px; font-size:0.76rem;" onclick="executeLastPlan()">Execute Plan (Act) →</button>`;
+      div.innerHTML = `${lastPlanText}<div style="margin-top:10px;"><button class="btn btn-primary" style="padding:6px 12px; font-size:0.78rem; border-radius:999px;" onclick="executeLastPlan()">Build Add-on →</button></div>`;
       feed.appendChild(div);
       feed.scrollTop = feed.scrollHeight;
     } catch (e) {
-      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">Error via ${prov.name} (${e.message}). Try switching provider in Settings → AI Providers.</div>`;
+      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">Connection error (${e.message}). Try switching provider in Settings.</div>`;
     }
   } else {
-    const sys = `You are Nipo Add-on Builder in ACT mode. Return ONLY valid JSON with keys: "manifest" (object with manifest_version, id, name, category [provider|skill|software|service], visibility ["${defaultVis}"], author, version, description, icon_id, requires_helper, config), "plugin_luau" (string), and "helper_py" (string). No markdown fences.`;
+    const sys = `You are Nipo Add-on Builder in ACT mode. ${schemaContext} Return ONLY valid raw JSON with keys: "manifest" (object), "plugin_luau" (string), and "helper_py" (string). No markdown fences or extra commentary.`;
     try {
       const res = await fetch(prov.endpoint, {
         method: "POST",
@@ -625,17 +639,16 @@ async function runIdeAi(overridePrompt) {
       });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
-      const fence = String.fromCharCode(96, 96, 96);
-      const cleaned = data.choices[0].message.content.split(fence + "json").join("").split(fence).join("").trim();
+      const cleaned = cleanAiText(data.choices[0].message.content);
       const gen = JSON.parse(cleaned);
       loadPackageIntoIDE({
         manifest: gen.manifest,
         scripts: { "plugin.luau": gen.plugin_luau || "", "helper.py": gen.helper_py || "" }
       }, "");
-      feed.innerHTML += `<div class="bubble-ai">✔ Applied changes to <strong>manifest.json</strong>, <strong>plugin.luau</strong>, and <strong>helper.py</strong>!</div>`;
+      feed.innerHTML += `<div class="bubble-ai bubble-ai-dim">✔ built ${gen.manifest?.name || "add-on"} across manifest.json, plugin.luau &amp; helper.py!</div>`;
       feed.scrollTop = feed.scrollHeight;
     } catch (e) {
-      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">Error via ${prov.name} (${e.message}).</div>`;
+      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">Failed to build add-on (${e.message}).</div>`;
     }
   }
 }
