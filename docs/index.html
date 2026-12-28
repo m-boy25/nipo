@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nipo — Your Non-Blocking Roblox Studio Co-Builder</title>
   <link rel="icon" type="image/png" href="nipo_light.png" />
+  <script src="https://jsdelivr.net"></script>
   <style>
     :root {
       --bg-base: #0e0e12;
@@ -90,12 +91,6 @@
 
     .nav-tab:hover:not(.active) {
       color: var(--text-main);
-    }
-
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
     }
 
     .nav-dev {
@@ -460,9 +455,7 @@
       <button class="nav-tab" id="tab-addons" onclick="switchSection('addons')">Add-ons</button>
     </div>
 
-    <div class="nav-actions">
-      <a class="nav-dev" href="developer.html">Developer Studio ↗</a>
-    </div>
+    <a class="nav-dev" href="developer.html">Developer Studio ↗</a>
   </nav>
 
   <!-- SECTION 1: HOME / OVERVIEW -->
@@ -512,7 +505,7 @@
     </div>
   </section>
 
-  <!-- SECTION 2: ADD-ONS DIRECTORY (Loads dynamically from addons.json) -->
+  <!-- SECTION 2: LIVE SUPABASE ADD-ONS DIRECTORY -->
   <section id="sec-addons" class="page-section">
     <div class="store-header">
       <div>
@@ -538,6 +531,10 @@
   </footer>
 
   <script>
+    const SUPABASE_URL = "https://supabase.co";
+    const SUPABASE_KEY = "sb_publishable_GVfOUGQ5n8ziJhVnFGwbMw_HZna1g4U";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
     let allAddons = [];
     let activeCategory = "all";
 
@@ -555,15 +552,17 @@
       renderAddons();
     }
 
-    async function loadRegistry() {
-      try {
-        const res = await fetch("addons.json?t=" + Date.now());
-        if (res.ok) {
-          allAddons = await res.json();
-        }
-      } catch (e) {
-        allAddons = [];
-      }
+    async function loadAddonsFromSupabase() {
+      const container = document.getElementById("addonContainer");
+      container.innerHTML = `<p style="color:var(--text-dim);">Loading published add-ons...</p>`;
+
+      const { data, error } = await sb
+        .from("addons")
+        .select("*")
+        .eq("visibility", "public")
+        .order("updated_at", { ascending: false });
+
+      allAddons = (!error && data) ? data : [];
       renderAddons();
     }
 
@@ -580,10 +579,10 @@
       if (filtered.length === 0) {
         container.innerHTML = `
           <div class="empty-store">
-            <h3>No add-ons published yet</h3>
+            <h3>No public add-ons published yet</h3>
             <p>
-              The add-on registry is brand new! Build and compile the very first <code>.nipoai</code> add-on package
-              using our browser IDE and publish it straight to GitHub.
+              Be the first creator to build and publish a <code>.nipoai</code> add-on package
+              using our Developer Studio!
             </p>
             <a class="btn-primary" href="developer.html">Open .nipoai Developer Studio ↗</a>
           </div>
@@ -603,11 +602,11 @@
             <div class="addon-badge">${initials}</div>
             <div class="addon-meta">
               <h4>${item.name}</h4>
-              <p>${item.description}</p>
-              <span class="addon-tag">${item.category} • by ${item.author || "community"}</span>
+              <p>${item.description || ""}</p>
+              <span class="addon-tag">${item.category} • by @${item.author || "community"}</span>
             </div>
           </div>
-          <button class="copy-btn" title="Copy GitHub Repo URL" onclick="copyRepo('${item.repo}', this)">+</button>
+          <button class="copy-btn" title="Copy GitHub Repo URL" onclick="copyRepo('${item.repo_url}', this)">+</button>
         `;
         grid.appendChild(card);
       });
@@ -628,7 +627,7 @@
       }, 1400);
     }
 
-    loadRegistry();
+    loadAddonsFromSupabase();
   </script>
 </body>
 </html>
