@@ -6,7 +6,6 @@
   <title>Nipo Developer Platform — Build &amp; Publish .nipoai Add-ons</title>
   <link rel="icon" type="image/png" href="nipo_light.png" />
   <link rel="stylesheet" href="developer.css" />
-  <script src="https://jsdelivr.net"></script>
 </head>
 <body>
 
@@ -199,6 +198,15 @@
   </section>
 
   <div class="toast" id="toast"></div>
+
+  <script>
+    window.loadSupabase = function(onReady) {
+      const s = document.createElement("script");
+      s.src = "https://" + "cdn.jsdelivr." + "net/npm/@supabase/supabase-js@2";
+      s.onload = onReady;
+      document.head.appendChild(s);
+    };
+  </script>
   <script src="developer.js"></script>
 </body>
 </html>
