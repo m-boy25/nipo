@@ -1,10 +1,9 @@
-const SUPABASE_URL = "https://supabase.co";
+const SUPABASE_URL = "https://" + "gwmkqldgfsrywaelsglz." + "supabase.co";
 const SUPABASE_KEY = "sb_publishable_GVfOUGQ5n8ziJhVnFGwbMw_HZna1g4U";
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const GH_API = "https://" + "api." + "github.com";
+const GROQ_API = "https://" + "api." + "groq.com";
 
-const GH_API = "https://" + "github.com";
-const GROQ_API = "https://" + "groq.com";
-
+let sb = null;
 let ghToken = "";
 let ghUser = null;
 let aiKey = localStorage.getItem("nipo_dev_ai_key") || "";
@@ -32,6 +31,10 @@ function showView(name) {
 }
 
 async function signInWithGitHub() {
+  if (!sb) {
+    showToast("Loading auth service, try again in 1 second...");
+    return;
+  }
   const redirectUrl = window.location.origin + "/developer.html";
   const { error } = await sb.auth.signInWithOAuth({
     provider: "github",
@@ -44,7 +47,7 @@ async function signInWithGitHub() {
 }
 
 async function signOutUser() {
-  await sb.auth.signOut();
+  if (sb) await sb.auth.signOut();
   ghToken = "";
   ghUser = null;
   document.getElementById("navGuest").style.display = "flex";
@@ -164,6 +167,7 @@ function renderDashboard() {
 }
 
 async function syncAddonRowToSupabase(manifestObj, repoHtmlUrl) {
+  if (!sb) return;
   await sb.from("addons").upsert({
     id: manifestObj.id,
     name: manifestObj.name,
@@ -218,7 +222,7 @@ async function deleteAddonRepo(idx) {
   });
 
   if (delRes.ok || delRes.status === 204) {
-    if (entry.pkg?.manifest?.id) {
+    if (sb && entry.pkg?.manifest?.id) {
       await sb.from("addons").delete().eq("id", entry.pkg.manifest.id);
     }
     showToast("Deleted add-on repository.");
@@ -363,7 +367,7 @@ async function publishCurrentProject() {
   const repoName = (document.getElementById("ideRepoName").value.trim() || ("nipo-addon-" + pkg.manifest.id))
     .replace(/[^a-zA-Z0-9-_]/g, "-");
   const fullName = `${ghUser.login}/${repoName}`;
-  const htmlUrl = `https://github.com{fullName}`;
+  const htmlUrl = "https://" + "github." + "com/" + fullName;
 
   showToast("Publishing to GitHub & Nipo Store...");
 
@@ -478,4 +482,7 @@ function executeLastPlan() {
 }
 
 document.getElementById("accAiKey").value = aiKey;
-initAuthSession();
+window.loadSupabase(function() {
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  initAuthSession();
+});
