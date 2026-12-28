@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nipo Developer Studio — .nipoai IDE &amp; GitHub Publisher</title>
+  <link rel="icon" type="image/png" href="nipo_light.png" />
+  <style>
+    :root {
+      --bg-base: #0c0c10;
+      --bg-panel: #13131a;
+      --bg-card: #191922;
+      --bg-input: #0f0f15;
+      --border-dim: #262633;
+      --mint-start: #6ed782;
+      --emerald-end: #2daf69;
+      --accent: #44c376;
+      --text-main: #f0f0f5;
+      --text-dim: #8e8ea0;
+      --danger: #e05252;
+      --grad: linear-gradient(135deg, var(--mint-start), var(--emerald-end));
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg-base);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Top IDE Bar */
+    header {
+      height: 54px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-dim);
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text-main);
+      font-weight: 800;
+      font-size: 1.05rem;
+    }
+
+    .brand img {
+      width: 26px;
+      height: 26px;
+      object-fit: contain;
+    }
+
+    .badge-dev {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(68, 195, 118, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(68, 195, 118, 0.35);
+      font-weight: 700;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-dim);
+      color: var(--text-main);
+      padding: 7px 13px;
+      border-radius: 9px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.15s;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+    }
+
+    .btn-primary {
+      background: var(--grad);
+      color: #0a0a0c;
+      border: none;
+      font-weight: 700;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.92;
+    }
+
+    /* Main 3-Column IDE Workspace */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 270px 1fr 320px;
+      overflow: hidden;
+    }
+
+    @media (max-width: 1024px) {
+      body { height: auto; overflow: auto; }
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .pane {
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border-dim);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 16px;
+      gap: 16px;
+    }
+
+    .pane:last-child {
+      border-right: none;
+      border-left: 1px solid var(--border-dim);
+    }
+
+    .pane-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-dim);
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-dim);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .field {
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .input, select, textarea {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-dim);
+      color: var(--text-main);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      outline: none;
+    }
+
+    .input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    /* File Tree */
+    .file-item {
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .file-item:hover {
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-main);
+    }
+
+    .file-item.active {
+      background: rgba(68, 195, 118, 0.14);
+      color: var(--accent);
+    }
+
+    /* Center Code Editor */
+    .editor-area {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-base);
+      overflow: hidden;
+    }
+
+    .editor-tabs {
+      height: 40px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-dim);
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      gap: 6px;
+    }
+
+    .ed-tab {
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+
+    .ed-tab.active {
+      background: var(--bg-base);
+      color: var(--accent);
+      border-color: var(--border-dim);
+    }
+
+    #codeEditor {
+      flex: 1;
+      width: 100%;
+      background: var(--bg-base);
+      color: #b8f5c8;
+      border: none;
+      padding: 18px;
+      font-family: 'Fira Code', 'Consolas', monospace;
+      font-size: 0.88rem;
+      line-height: 1.55;
+      resize: none;
+      outline: none;
+    }
+
+    /* AI Co-Builder Chat Feed */
+    .ai-log {
+      flex: 1;
+      min-height: 160px;
+      max-height: 280px;
+      overflow-y: auto;
+      background: var(--bg-input);
+      border: 1px solid var(--border-dim);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.82rem;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .msg-user {
+      align-self: flex-end;
+      background: var(--grad);
+      color: #0a0a0c;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 12px;
+      max-width: 88%;
+    }
+
+    .msg-ai {
+      align-self: flex-start;
+      color: var(--text-main);
+      background: var(--bg-card);
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border-dim);
+      max-width: 94%;
+    }
+
+    .gh-user-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      border-radius: 10px;
+      background: rgba(68, 195, 118, 0.1);
+      border: 1px solid rgba(68, 195, 118, 0.3);
+      margin-bottom: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .gh-user-chip img {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+    }
+
+    .status-toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: var(--bg-card);
+      border: 1px solid var(--accent);
+      color: var(--text-main);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      display: none;
+      z-index: 100;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <a class="brand" href="index.html">
+        <img src="nipo_light.png" alt="Nipo" />
+        <span>nipo</span>
+      </a>
+      <span class="badge-dev">Developer Studio</span>
+    </div>
+
+    <div class="toolbar">
+      <input type="file" id="openNipoaiInput" accept=".nipoai,.json" style="display:none;" onchange="handleOpenFile(event)" />
+      <button class="btn" onclick="document.getElementById('openNipoaiInput').click()">Open .nipoai</button>
+      <button class="btn" onclick="resetProject()">New Project</button>
+      <button class="btn btn-primary" onclick="compileAndDownload()">Compile .nipoai Package</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- LEFT PANE: Project Explorer & Metadata -->
+    <div class="pane">
+      <div>
+        <div class="pane-title">Package Files</div>
+        <div class="box">
+          <div class="file-item active" id="file-manifest.json" onclick="switchFile('manifest.json')">
+            <span>manifest.json</span>
+            <span style="font-size:0.7rem;">META</span>
+          </div>
+          <div class="file-item" id="file-plugin.luau" onclick="switchFile('plugin.luau')">
+            <span>plugin.luau</span>
+            <span style="font-size:0.7rem;">STUDIO</span>
+          </div>
+          <div class="file-item" id="file-helper.py" onclick="switchFile('helper.py')">
+            <span>helper.py</span>
+            <span style="font-size:0.7rem;">HELPER</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="pane-title">Quick Manifest Settings</div>
+        <div class="box">
+          <div class="field">
+            <label>Add-on Name</label>
+            <input class="input" id="mName" value="My Custom Add-on" oninput="syncFormToManifest()" />
+          </div>
+          <div class="field">
+            <label>Category</label>
+            <select id="mCat" onchange="syncFormToManifest()">
+              <option value="provider">Provider</option>
+              <option value="skill">Skill</option>
+              <option value="software">Software Bridge</option>
+              <option value="service">Service</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Description</label>
+            <input class="input" id="mDesc" value="Extends Nipo with custom capabilities." oninput="syncFormToManifest()" />
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label>Roblox Icon ID</label>
+            <input class="input" id="mIcon" value="rbxassetid://6034287594" oninput="syncFormToManifest()" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER PANE: Multi-File Code Editor -->
+    <div class="editor-area">
+      <div class="editor-tabs">
+        <div class="ed-tab active" id="tab-manifest.json" onclick="switchFile('manifest.json')">manifest.json</div>
+        <div class="ed-tab" id="tab-plugin.luau" onclick="switchFile('plugin.luau')">plugin.luau</div>
+        <div class="ed-tab" id="tab-helper.py" onclick="switchFile('helper.py')">helper.py</div>
+      </div>
+      <textarea id="codeEditor" spellcheck="false" oninput="saveCurrentBuffer()"></textarea>
+    </div>
+
+    <!-- RIGHT PANE: AI Add-on Builder & GitHub Repo Publisher -->
+    <div class="pane">
+      <!-- AI Add-on Co-Builder -->
+      <div>
+        <div class="pane-title">AI Add-on Co-Builder</div>
+        <div class="box">
+          <div class="field">
+            <label>Free AI Key (Groq API Key)</label>
+            <input type="password" class="input" id="aiKeyInput" placeholder="gsk_..." oninput="localStorage.setItem('nipo_dev_ai_key', this.value)" />
+          </div>
+          <div class="ai-log" id="aiLog">
+            <div class="msg-ai">Describe the add-on you want to build (e.g., "Build a Blender mesh importer add-on" or "Build a ByteDance provider add-on") and I will write the manifest, Luau, and Python files!</div>
+          </div>
+          <div style="display:flex; gap:6px; margin-top:8px;">
+            <input class="input" id="aiPrompt" placeholder="Describe your add-on..." onkeydown="if(event.key==='Enter') generateWithAI()" />
+            <button class="btn btn-primary" onclick="generateWithAI()">Build</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- GitHub Account & Repo Publisher -->
+      <div>
+        <div class="pane-title">GitHub Account &amp; Publishing</div>
+        <div class="box">
+          <div id="ghDisconnected">
+            <div class="field">
+              <label>GitHub Personal Access Token (<code>repo</code> scope)</label>
+              <input type="password" class="input" id="ghTokenInput" placeholder="ghp_..." />
+            </div>
+            <button class="btn btn-primary" style="width:100%; justify-content:center;" onclick="connectGitHub()">
+              Connect GitHub Account
+            </button>
+          </div>
+
+          <div id="ghConnected" style="display:none;">
+            <div class="gh-user-chip">
+              <img id="ghAvatar" src="" alt="" />
+              <span id="ghUsername">@user</span>
+              <button class="btn" style="margin-left:auto; padding:3px 8px; font-size:0.72rem;" onclick="disconnectGitHub()">Disconnect</button>
+            </div>
+
+            <div class="field">
+              <label>Open Existing Repo</label>
+              <div style="display:flex; gap:6px;">
+                <select id="ghRepoSelect"></select>
+                <button class="btn" onclick="loadFromGitHubRepo()">Open</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Or Create &amp; Publish New Repo Name</label>
+              <input class="input" id="newRepoName" placeholder="nipo-addon-mytool" />
+            </div>
+
+            <button class="btn btn-primary" style="width:100%; justify-content:center;" onclick="publishToGitHub()">
+              Create Repo &amp; Publish .nipoai
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="status-toast" id="toast"></div>
+
+  <script>
+    const DEFAULT_FILES = {
+      "manifest.json": JSON.stringify({
+        manifest_version: 1,
+        id: "my-custom-addon",
+        name: "My Custom Add-on",
+        category: "provider",
+        author: "m-boy25",
+        version: "1.0.0",
+        description: "Extends Nipo with custom capabilities.",
+        icon_id: "rbxassetid://6034287594",
+        requires_helper: false,
+        config: {
+          endpoint: "https://example.com",
+          model: "model-id",
+          needs_key: true,
+          system_prompt_addon: ""
+        }
+      }, null, 2),
+
+      "plugin.luau": `-- Runs inside Roblox Studio when this add-on is enabled
+local Addon = {}
+
+function Addon.onPrompt(promptText, context)
+	-- Modify or enrich prompts before Nipo sends them
+	return promptText
+end
+
+function Addon.onBuildComplete(stagingFolder)
+	-- Post-process generated instances inside ServerStorage._NipoStaging
+end
+
+return Addon`,
+
+      "helper.py": `# Optional desktop bridge script executed by NipoHelper.exe
+def run_addon_task(payload: dict) -> dict:
+    prompt = payload.get("prompt", "")
+    return {
+        "ok": True,
+        "message": f"Processed by helper add-on: {prompt}"
+    }`
+    };
+
+    let files = { ...DEFAULT_FILES };
+    let activeFile = "manifest.json";
+    let ghToken = localStorage.getItem("nipo_gh_token") || "";
+    let ghUser = null;
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => t.style.display = "none", 3000);
+    }
+
+    function switchFile(filename) {
+      saveCurrentBuffer();
+      activeFile = filename;
+      document.getElementById("codeEditor").value = files[filename] || "";
+      document.querySelectorAll(".file-item, .ed-tab").forEach(el => el.classList.remove("active"));
+      document.getElementById("file-" + filename).classList.add("active");
+      document.getElementById("tab-" + filename).classList.add("active");
+    }
+
+    function saveCurrentBuffer() {
+      files[activeFile] = document.getElementById("codeEditor").value;
+    }
+
+    function syncFormToManifest() {
+      try {
+        const m = JSON.parse(files["manifest.json"]);
+        const name = document.getElementById("mName").value.trim() || "Untitled";
+        m.name = name;
+        m.id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        m.category = document.getElementById("mCat").value;
+        m.description = document.getElementById("mDesc").value.trim();
+        m.icon_id = document.getElementById("mIcon").value.trim();
+        if (ghUser) m.author = ghUser.login;
+        files["manifest.json"] = JSON.stringify(m, null, 2);
+        if (activeFile === "manifest.json") {
+          document.getElementById("codeEditor").value = files["manifest.json"];
+        }
+      } catch (e) {}
+    }
+
+    function buildCompiledPackage() {
+      saveCurrentBuffer();
+      let manifestObj = {};
+      try {
+        manifestObj = JSON.parse(files["manifest.json"]);
+      } catch (e) {
+        showToast("Error: manifest.json has invalid JSON syntax!");
+        return null;
+      }
+      return {
+        format: "nipoai-package",
+        compiled_at: new Date().toISOString(),
+        manifest: manifestObj,
+        scripts: {
+          "plugin.luau": files["plugin.luau"],
+          "helper.py": files["helper.py"]
+        }
+      };
+    }
+
+    function compileAndDownload() {
+      const pkg = buildCompiledPackage();
+      if (!pkg) return;
+      const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = (pkg.manifest.id || "addon") + ".nipoai";
+      a.click();
+      showToast("Compiled & downloaded " + (pkg.manifest.id || "addon") + ".nipoai!");
+    }
+
+    function handleOpenFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed.manifest && parsed.scripts) {
+            files["manifest.json"] = JSON.stringify(parsed.manifest, null, 2);
+            files["plugin.luau"] = parsed.scripts["plugin.luau"] || "";
+            files["helper.py"] = parsed.scripts["helper.py"] || "";
+            document.getElementById("mName").value = parsed.manifest.name || "";
+            document.getElementById("mCat").value = parsed.manifest.category || "provider";
+            document.getElementById("mDesc").value = parsed.manifest.description || "";
+            document.getElementById("mIcon").value = parsed.manifest.icon_id || "";
+            switchFile("manifest.json");
+            showToast("Unpacked " + file.name + " into IDE!");
+          } else {
+            showToast("Invalid .nipoai package structure.");
+          }
+        } catch (err) {
+          showToast("Failed to parse .nipoai file.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetProject() {
+      files = { ...DEFAULT_FILES };
+      switchFile("manifest.json");
+      showToast("Started fresh add-on project.");
+    }
+
+    // --- AI ADD-ON GENERATOR ---
+    async function generateWithAI() {
+      const key = document.getElementById("aiKeyInput").value.trim();
+      const promptInput = document.getElementById("aiPrompt");
+      const userText = promptInput.value.trim();
+      if (!userText) return;
+      if (!key) {
+        showToast("Please paste your Groq API key first!");
+        return;
+      }
+
+      const log = document.getElementById("aiLog");
+      log.innerHTML += `<div class="msg-user">${userText}</div>`;
+      promptInput.value = "";
+      log.scrollTop = log.scrollHeight;
+
+      const sysPrompt = `You are Nipo Add-on Architect. Generate a complete Nipo add-on package as ONLY valid JSON with keys: "manifest" (object with manifest_version, id, name, category [provider|skill|software|service], author, version, description, icon_id, requires_helper, config), "plugin_luau" (string of Luau code), and "helper_py" (string of Python code). No markdown fences.`;
+
+      try {
+        const res = await fetch("https://groq.com", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + key
+          },
+          body: JSON.stringify({
+            model: "openai/gpt-oss-120b",
+            messages: [
+              { role: "system", content: sysPrompt },
+              { role: "user", content: userText }
+            ],
+            temperature: 0.2
+          })
+        });
+        const data = await res.json();
+        const raw = data.choices[0].message.content.replace(/```json|```/g, "").trim();
+        const generated = JSON.parse(raw);
+
+        if (generated.manifest) {
+          files["manifest.json"] = JSON.stringify(generated.manifest, null, 2);
+          document.getElementById("mName").value = generated.manifest.name || "";
+          document.getElementById("mCat").value = generated.manifest.category || "provider";
+          document.getElementById("mDesc").value = generated.manifest.description || "";
+        }
+        if (generated.plugin_luau) files["plugin.luau"] = generated.plugin_luau;
+        if (generated.helper_py) files["helper.py"] = generated.helper_py;
+
+        switchFile("manifest.json");
+        log.innerHTML += `<div class="msg-ai">✔ Built <strong>${generated.manifest?.name || "Add-on"}</strong>! Review the tabs in the editor or click Compile .nipoai.</div>`;
+        log.scrollTop = log.scrollHeight;
+      } catch (e) {
+        log.innerHTML += `<div class="msg-ai" style="color:var(--danger);">Failed to generate add-on. Check your API key.</div>`;
+      }
+    }
+
+    // --- GITHUB API CONNECTION & REPO PUBLISHER ---
+    async function connectGitHub(savedToken) {
+      const token = savedToken || document.getElementById("ghTokenInput").value.trim();
+      if (!token) return;
+
+      try {
+        const res = await fetch("https://github.com", {
+          headers: { Authorization: "Bearer " + token }
+        });
+        if (!res.ok) throw new Error("Invalid token");
+        ghUser = await res.json();
+        ghToken = token;
+        localStorage.setItem("nipo_gh_token", token);
+
+        document.getElementById("ghDisconnected").style.display = "none";
+        document.getElementById("ghConnected").style.display = "block";
+        document.getElementById("ghAvatar").src = ghUser.avatar_url;
+        document.getElementById("ghUsername").textContent = "@" + ghUser.login;
+
+        // Fetch user's repositories
+        const repoRes = await fetch("https://github.com", {
+          headers: { Authorization: "Bearer " + token }
+        });
+        const repos = await repoRes.json();
+        const sel = document.getElementById("ghRepoSelect");
+        sel.innerHTML = "";
+        repos.forEach(r => {
+          const opt = document.createElement("option");
+          opt.value = r.full_name;
+          opt.textContent = r.name;
+          sel.appendChild(opt);
+        });
+        syncFormToManifest();
+        showToast("Connected as @" + ghUser.login);
+      } catch (e) {
+        showToast("GitHub authentication failed.");
+      }
+    }
+
+    function disconnectGitHub() {
+      localStorage.removeItem("nipo_gh_token");
+      ghToken = "";
+      ghUser = null;
+      document.getElementById("ghDisconnected").style.display = "block";
+      document.getElementById("ghConnected").style.display = "none";
+    }
+
+    async function loadFromGitHubRepo() {
+      const fullName = document.getElementById("ghRepoSelect").value;
+      if (!fullName) return;
+      try {
+        const res = await fetch(`https://github.com{fullName}/contents/addon.nipoai`, {
+          headers: { Authorization: "Bearer " + ghToken }
+        });
+        if (!res.ok) {
+          showToast("No addon.nipoai found in " + fullName);
+          return;
+        }
+        const data = await res.json();
+        const decoded = JSON.parse(atob(data.content));
+        files["manifest.json"] = JSON.stringify(decoded.manifest, null, 2);
+        files["plugin.luau"] = decoded.scripts?.["plugin.luau"] || "";
+        files["helper.py"] = decoded.scripts?.["helper.py"] || "";
+        document.getElementById("newRepoName").value = fullName.split("/")[1];
+        switchFile("manifest.json");
+        showToast("Loaded addon.nipoai from " + fullName);
+      } catch (e) {
+        showToast("Could not load repository add-on.");
+      }
+    }
+
+    async function publishToGitHub() {
+      const pkg = buildCompiledPackage();
+      if (!pkg || !ghToken || !ghUser) return;
+
+      const repoName = (document.getElementById("newRepoName").value.trim() || ("nipo-addon-" + pkg.manifest.id))
+        .replace(/[^a-zA-Z0-9-_]/g, "-");
+      const fullName = `${ghUser.login}/${repoName}`;
+
+      showToast("Publishing to GitHub...");
+
+      // 1. Create repo if it doesn't exist yet
+      await fetch("https://github.com", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + ghToken,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          name: repoName,
+          description: pkg.manifest.description || "Nipo Roblox Studio Add-on",
+          auto_init: true
+        })
+      });
+
+      // Wait briefly for GitHub repo initialization
+      await new Promise(r => setTimeout(r, 1200));
+
+      // 2. Check existing SHA if updating addon.nipoai
+      let sha = undefined;
+      const checkRes = await fetch(`https://github.com{fullName}/contents/addon.nipoai`, {
+        headers: { Authorization: "Bearer " + ghToken }
+      });
+      if (checkRes.ok) {
+        const existing = await checkRes.json();
+        sha = existing.sha;
+      }
+
+      // 3. Push compiled addon.nipoai
+      const contentB64 = btoa(unescape(encodeURIComponent(JSON.stringify(pkg, null, 2))));
+      const putRes = await fetch(`https://github.com{fullName}/contents/addon.nipoai`, {
+        method: "PUT",
+        headers: {
+          Authorization: "Bearer " + ghToken,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          message: "Publish compiled addon.nipoai via Nipo Developer Studio",
+          content: contentB64,
+          sha: sha
+        })
+      });
+
+      if (putRes.ok) {
+        showToast("Published! Repo URL copied: https://github.com" + fullName);
+        navigator.clipboard.writeText("https://github.com" + fullName);
+      } else {
+        showToast("Failed to push addon.nipoai to GitHub.");
+      }
+    }
+
+    // Boot
+    document.getElementById("codeEditor").value = files["manifest.json"];
+    const savedKey = localStorage.getItem("nipo_dev_ai_key");
+    if (savedKey) document.getElementById("aiKeyInput").value = savedKey;
+    if (ghToken) connectGitHub(ghToken);
+  </script>
+</body>
+</html>
