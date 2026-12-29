@@ -6,6 +6,8 @@ let userAddonRows = [];
 let managedIndex = -1;
 let mgrPendingIconData = "";
 let mgrPendingThumbData = "";
+let mgrPendingIconId = "";
+let mgrPendingThumbId = "";
 
 function showToast(msg) {
   const t = document.getElementById("toast");
@@ -147,11 +149,50 @@ function getRowIcon(row) {
   return "nipo_light.png";
 }
 
+// Returns ONLY an actual uploaded thumbnail (never falls back to icon or nipo_light.png!)
 function getRowThumb(row) {
   if (row.thumbnail_data && row.thumbnail_data.startsWith("data:image")) return row.thumbnail_data;
   const pkgThumb = row.package_json?.manifest?.thumbnail_data;
   if (pkgThumb && pkgThumb.startsWith("data:image")) return pkgThumb;
-  return getRowIcon(row);
+  const numMatch = String(row.thumbnail_id || row.package_json?.manifest?.thumbnail_id || "").match(/(\d{5,})/);
+  if (numMatch) {
+    return "https://" + "www.roblox." + "com/asset-thumbnail/image?assetId=" + numMatch[1] + "&width=420&height=236&format=png";
+  }
+  return "";
+}
+
+async function uploadImageToRobloxDecal(dataUrl, label) {
+  try {
+    const res = await fetch("/api/upload-roblox-asset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dataUrl, displayName: label })
+    });
+    const data = await res.json();
+    if (res.ok && data.rbxAssetId) {
+      return data.rbxAssetId;
+    }
+  } catch (e) {}
+  return "";
+}
+
+function syncMgrThumbUI(thumbUrl) {
+  const img = document.getElementById("mgrEditThumbPreview");
+  const emptyBox = document.getElementById("mgrThumbEmptyBox");
+  const delBtn = document.getElementById("mgrDeleteThumbBtn");
+  if (!img || !emptyBox || !delBtn) return;
+
+  if (thumbUrl) {
+    img.src = thumbUrl;
+    img.style.display = "block";
+    emptyBox.style.display = "none";
+    delBtn.style.display = "inline-flex";
+  } else {
+    img.src = "";
+    img.style.display = "none";
+    emptyBox.style.display = "flex";
+    delBtn.style.display = "none";
+  }
 }
 
 function renderDashboard() {
@@ -209,8 +250,11 @@ async function openCreatorDashboard(idx) {
   const cfg = m.config || {};
   const iconUrl = getRowIcon(row);
   const thumbUrl = getRowThumb(row);
+
   mgrPendingIconData = row.icon_data || m.icon_data || "";
   mgrPendingThumbData = row.thumbnail_data || m.thumbnail_data || "";
+  mgrPendingIconId = row.icon_id || m.icon_id || "";
+  mgrPendingThumbId = row.thumbnail_id || m.thumbnail_id || "";
 
   const visLabel = (row.visibility === "private") ? "Private" : "Public";
   const updatedDate = row.updated_at ? new Date(row.updated_at).toLocaleString() : "Just now";
@@ -219,7 +263,7 @@ async function openCreatorDashboard(idx) {
   document.getElementById("mgrSideTitle").textContent = row.name;
   document.getElementById("mgrCrumbName").textContent = row.name;
 
-  document.getElementById("mgrHeroIcon").src = thumbUrl;
+  document.getElementById("mgrHeroIcon").src = thumbUrl || iconUrl;
   document.getElementById("mgrHeroTitle").textContent = row.name;
   document.getElementById("mgrHeroAccess").textContent = visLabel;
   document.getElementById("mgrHeroCat").textContent = row.category || "addon";
@@ -233,7 +277,7 @@ async function openCreatorDashboard(idx) {
   document.getElementById("mgrEditDesc").value = row.description || "";
   document.getElementById("mgrEditCat").value = row.category || "provider";
   document.getElementById("mgrEditIconPreview").src = iconUrl;
-  document.getElementById("mgrEditThumbPreview").src = thumbUrl;
+  syncMgrThumbUI(thumbUrl);
   document.getElementById("mgrEditVis").value = row.visibility || "public";
 
   const prompts = Array.isArray(cfg.example_prompts) ? cfg.example_prompts : [];
@@ -288,9 +332,15 @@ function handleMgrIconUpload(e) {
   const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = (ev) => {
+  reader.onload = async (ev) => {
     mgrPendingIconData = ev.target.result;
     document.getElementById("mgrEditIconPreview").src = mgrPendingIconData;
+    showToast("Uploading icon to Roblox...");
+    const rbxId = await uploadImageToRobloxDecal(mgrPendingIconData, "NipoIcon");
+    if (rbxId) {
+      mgrPendingIconId = rbxId;
+      showToast("Icon synced to Roblox (" + rbxId + ")!");
+    }
   };
   reader.readAsDataURL(file);
 }
@@ -299,16 +349,26 @@ function handleMgrThumbUpload(e) {
   const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = (ev) => {
+  reader.onload = async (ev) => {
     mgrPendingThumbData = ev.target.result;
-    document.getElementById("mgrEditThumbPreview").src = mgrPendingThumbData;
+    syncMgrThumbUI(mgrPendingThumbData);
+    showToast("Uploading thumbnail to Roblox...");
+    const rbxId = await uploadImageToRobloxDecal(mgrPendingThumbData, "NipoThumb");
+    if (rbxId) {
+      mgrPendingThumbId = rbxId;
+      showToast("Thumbnail synced to Roblox (" + rbxId + ")!");
+    }
   };
   reader.readAsDataURL(file);
 }
 
-function clearMgrThumb() {
+function deleteMgrThumbnail() {
   mgrPendingThumbData = "";
-  document.getElementById("mgrEditThumbPreview").src = document.getElementById("mgrEditIconPreview").src || "nipo_light.png";
+  mgrPendingThumbId = "";
+  const inp = document.getElementById("mgrThumbInput");
+  if (inp) inp.value = "";
+  syncMgrThumbUI("");
+  showToast("Thumbnail deleted — click Save Changes to apply.");
 }
 
 function switchCreatorTab(tabName) {
@@ -365,6 +425,8 @@ async function saveManagedBasicInfo() {
     name: nextName,
     description: nextDesc,
     category: nextCat,
+    icon_id: mgrPendingIconId,
+    thumbnail_id: mgrPendingThumbId,
     icon_data: mgrPendingIconData,
     thumbnail_data: mgrPendingThumbData
   };
@@ -373,6 +435,8 @@ async function saveManagedBasicInfo() {
     name: nextName,
     description: nextDesc,
     category: nextCat,
+    icon_id: mgrPendingIconId,
+    thumbnail_id: mgrPendingThumbId,
     icon_data: mgrPendingIconData,
     thumbnail_data: mgrPendingThumbData,
     package_json: pkg,
@@ -380,7 +444,7 @@ async function saveManagedBasicInfo() {
   }).eq("id", row.id);
 
   if (!error) {
-    showToast("Saved Basic Info, Icon & Thumbnail!");
+    showToast("Saved Basic Info & Media!");
     await refreshMyAddons();
     openCreatorDashboard(managedIndex);
   } else {
