@@ -96,14 +96,14 @@ function copyNipoSkillPrompt() {
   showToast("Copied SKILL.md prompt for Claude / ChatGPT!");
 }
 
-function loadPackageIntoIDE(pkg, repoName) {
+function loadPackageIntoIDE(pkg, optionalUrl) {
   const m = pkg.manifest || {};
   files["manifest.json"] = JSON.stringify(m, null, 2);
   files["plugin.luau"] = pkg.scripts?.["plugin.luau"] || "";
   files["helper.py"] = pkg.scripts?.["helper.py"] || "";
 
   document.getElementById("ideName").value = m.name || "Untitled Add-on";
-  document.getElementById("ideRepoName").value = repoName || ("nipo-addon-" + (m.id || "custom"));
+  document.getElementById("ideRepoName").value = optionalUrl || "";
   document.getElementById("ideCat").value = m.category || "provider";
   document.getElementById("ideVis").value = m.visibility || defaultVis;
   document.getElementById("ideDesc").value = m.description || "";
@@ -143,9 +143,22 @@ function createNewAddonInIDE() {
   }, "");
 }
 
-function openRepoInIDE(idx) {
-  const entry = userAddonRepos[idx];
-  loadPackageIntoIDE(entry.pkg, entry.repo.name);
+function openRowInIDE(idx) {
+  const row = userAddonRows[idx];
+  const pkg = row.package_json || {
+    format: "nipoai-package",
+    manifest: {
+      manifest_version: 1,
+      id: row.id,
+      name: row.name,
+      category: row.category,
+      visibility: row.visibility,
+      author: row.author,
+      description: row.description
+    },
+    scripts: { "plugin.luau": "", "helper.py": "" }
+  };
+  loadPackageIntoIDE(pkg, row.repo_url || "");
 }
 
 function switchIdeFile(fname) {
@@ -215,50 +228,38 @@ function unpackLocalFile(e) {
 }
 
 async function publishCurrentProject() {
-  if (!ghUser || !ghToken) return signInWithGitHub();
+  if (!ghUser) return signInWithGitHub();
   const pkg = getCompiledObject();
   if (!pkg) return;
 
-  const repoName = (document.getElementById("ideRepoName").value.trim() || ("nipo-addon-" + pkg.manifest.id))
-    .replace(/[^a-zA-Z0-9-_]/g, "-");
-  const fullName = `${ghUser.login}/${repoName}`;
-  const htmlUrl = "https://" + "github." + "com/" + fullName;
+  const m = pkg.manifest;
+  m.author = ghUser.login;
+  const optionalUrl = document.getElementById("ideRepoName").value.trim();
 
-  showToast("Publishing to GitHub & Nipo Store...");
-  await fetch(GH_API + "/user/repos", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + ghToken, "Content-Type": "application/json" },
-    body: JSON.stringify({ name: repoName, description: pkg.manifest.description, auto_init: true })
-  });
-  await new Promise(r => setTimeout(r, 1200));
-
-  let sha = undefined;
-  const chk = await fetch(`${GH_API}/repos/${fullName}/contents/addon.nipoai`, {
-    headers: { Authorization: "Bearer " + ghToken }
-  });
-  if (chk.ok) sha = (await chk.json()).sha;
-
-  const put = await fetch(`${GH_API}/repos/${fullName}/contents/addon.nipoai`, {
-    method: "PUT",
-    headers: { Authorization: "Bearer " + ghToken, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      message: "Publish addon.nipoai via Nipo Developer Studio",
-      content: btoa(unescape(encodeURIComponent(JSON.stringify(pkg, null, 2)))),
-      sha: sha
-    })
+  showToast("Publishing to Nipo Store...");
+  const { error } = await sb.from("addons").upsert({
+    id: m.id,
+    name: m.name,
+    category: m.category || "provider",
+    description: m.description || "",
+    author: ghUser.login,
+    repo_url: optionalUrl || `supabase://addons/${m.id}`,
+    icon_id: m.icon_id || "rbxassetid://6034287594",
+    visibility: m.visibility || "public",
+    package_json: pkg,
+    updated_at: new Date().toISOString()
   });
 
-  if (put.ok) {
-    await syncAddonRowToSupabase(pkg.manifest, htmlUrl);
+  if (!error) {
     if (autoCopyRepo) {
-      navigator.clipboard.writeText(htmlUrl);
-      showToast("Published! Repo URL copied to clipboard.");
+      navigator.clipboard.writeText(m.id);
+      showToast("Published! Add-on ID copied to clipboard.");
     } else {
-      showToast("Published to GitHub & Nipo Store!");
+      showToast("Published directly to Nipo Store!");
     }
     await refreshMyAddons();
   } else {
-    showToast("Failed to push addon.nipoai to GitHub.");
+    showToast("Publish failed: " + error.message);
   }
 }
 
