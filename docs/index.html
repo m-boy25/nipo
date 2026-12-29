@@ -78,7 +78,8 @@
 
     .empty-store { background: var(--bg-surface); border: 1px dashed var(--border-dim); border-radius: 22px; padding: 64px 24px; text-align: center; max-width: 640px; margin: 24px auto; }
     .addon-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
-    .addon-card { background: var(--bg-surface); border: 1px solid var(--border-dim); border-radius: 16px; padding: 18px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .addon-card { background: var(--bg-surface); border: 1px solid var(--border-dim); border-radius: 16px; padding: 18px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: pointer; transition: 0.18s; }
+    .addon-card:hover { border-color: rgba(68, 195, 118, 0.5); transform: translateY(-2px); }
     .addon-left { display: flex; align-items: center; gap: 14px; }
     .addon-badge { width: 44px; height: 44px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border-dim); display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--accent); flex-shrink: 0; }
     .addon-icon-img { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; border: 1px solid var(--border-dim); background: var(--bg-card); flex-shrink: 0; }
@@ -88,6 +89,37 @@
     .sync-btn { background: var(--bg-card); border: 1px solid var(--border-dim); color: var(--text-main); padding: 8px 13px; border-radius: 10px; font-size: 0.85rem; font-weight: 700; cursor: pointer; flex-shrink: 0; transition: 0.2s; }
     .sync-btn:hover { border-color: var(--accent); color: var(--accent); }
     .sync-btn.synced { background: rgba(68, 195, 118, 0.14); border-color: var(--accent); color: var(--accent); }
+
+    /* ADD-ON DETAIL PAGE (Inspired by Plugin Inspector / OpenAI Connector Page) */
+    .detail-wrap { max-width: 780px; margin: 0 auto; animation: fadeIn 0.2s ease; }
+    .breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; color: var(--text-dim); margin-bottom: 24px; }
+    .breadcrumb button { background: transparent; border: none; color: var(--text-dim); font-size: 0.84rem; font-weight: 600; cursor: pointer; }
+    .breadcrumb button:hover { color: var(--text-main); text-decoration: underline; }
+    .detail-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 26px; }
+    .detail-title-group { display: flex; align-items: center; gap: 16px; }
+    .detail-icon-lg { width: 58px; height: 58px; border-radius: 16px; object-fit: cover; background: var(--bg-card); border: 1px solid var(--border-dim); display: flex; align-items: center; justify-content: center; font-size: 1.4rem; font-weight: 800; color: var(--accent); flex-shrink: 0; }
+    .detail-cta { background: #f4f4f6; color: #0a0a0c; border: none; padding: 10px 20px; border-radius: 999px; font-weight: 700; font-size: 0.88rem; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: 0.15s; }
+    .detail-cta:hover { opacity: 0.9; transform: translateY(-1px); }
+    .detail-cta.synced { background: var(--grad); color: #0a0a0c; }
+    .detail-more-btn { background: transparent; border: 1px solid var(--border-dim); color: var(--text-dim); width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-weight: 800; }
+    .detail-more-btn:hover { color: var(--text-main); border-color: var(--accent); }
+
+    .prompt-banner { border-radius: 20px; padding: 26px 28px; margin-bottom: 24px; background: radial-gradient(circle at 20% 20%, rgba(68, 195, 118, 0.26), transparent 55%), radial-gradient(circle at 80% 80%, rgba(45, 95, 175, 0.28), transparent 60%), #12141c; border: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; gap: 12px; }
+    .prompt-card { background: rgba(16, 17, 23, 0.86); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: pointer; transition: 0.15s; }
+    .prompt-card:hover { border-color: var(--accent); transform: translateX(2px); }
+    .prompt-card p { font-size: 0.88rem; color: var(--text-main); line-height: 1.45; }
+    .prompt-card span.p-prefix { color: var(--accent); font-weight: 700; margin-right: 6px; }
+    .prompt-arrow { width: 28px; height: 28px; border-radius: 50%; background: rgba(255, 255, 255, 0.06); color: var(--text-dim); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 0.85rem; }
+
+    .detail-desc { color: var(--text-main); font-size: 0.94rem; line-height: 1.65; margin-bottom: 28px; }
+    .detail-subhead { font-size: 1rem; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+    .detail-subhead span { color: var(--text-dim); font-size: 0.86rem; font-weight: 600; }
+    .app-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--border-dim); }
+    .app-row:last-child { border-bottom: none; margin-bottom: 26px; }
+    .info-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    .info-table td { padding: 10px 0; font-size: 0.88rem; border-bottom: 1px solid rgba(255, 255, 255, 0.04); }
+    .info-table td:first-child { color: var(--text-dim); width: 180px; }
+    .info-table td:last-child { color: var(--text-main); font-weight: 500; }
 
     .modal-backdrop { position: fixed; inset: 0; background: rgba(5, 5, 8, 0.78); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 120; }
     .modal-backdrop.open { display: flex; }
@@ -189,25 +221,29 @@
     </div>
   </section>
 
-  <!-- SECTION 2: LIVE SUPABASE ADD-ONS DIRECTORY -->
+  <!-- SECTION 2: LIVE SUPABASE ADD-ONS DIRECTORY & DETAIL PAGE -->
   <section id="sec-addons" class="page-section">
-    <div class="store-header">
-      <div>
-        <h2 style="font-size: 1.9rem; font-weight: 800;">Add-ons</h2>
-        <p style="color: var(--text-dim); font-size: 0.95rem;">Click <strong>+ Studio</strong> on any add-on to sync it directly to your paired Roblox Studio plugin.</p>
+    <div id="addonsListView">
+      <div class="store-header">
+        <div>
+          <h2 style="font-size: 1.9rem; font-weight: 800;">Add-ons</h2>
+          <p style="color: var(--text-dim); font-size: 0.95rem;">Click any add-on to inspect its prompts and capabilities, or click <strong>+ Studio</strong> to sync it.</p>
+        </div>
+        <input type="text" id="addonSearch" class="search-input" placeholder="Search add-ons..." oninput="renderAddons()" />
       </div>
-      <input type="text" id="addonSearch" class="search-input" placeholder="Search add-ons..." oninput="renderAddons()" />
+
+      <div class="cat-pills">
+        <button class="cat-pill active" onclick="filterCategory('all', this)">All</button>
+        <button class="cat-pill" onclick="filterCategory('provider', this)">Providers</button>
+        <button class="cat-pill" onclick="filterCategory('skill', this)">Skills</button>
+        <button class="cat-pill" onclick="filterCategory('software', this)">Software</button>
+        <button class="cat-pill" onclick="filterCategory('service', this)">Services</button>
+      </div>
+
+      <div id="addonContainer"></div>
     </div>
 
-    <div class="cat-pills">
-      <button class="cat-pill active" onclick="filterCategory('all', this)">All</button>
-      <button class="cat-pill" onclick="filterCategory('provider', this)">Providers</button>
-      <button class="cat-pill" onclick="filterCategory('skill', this)">Skills</button>
-      <button class="cat-pill" onclick="filterCategory('software', this)">Software</button>
-      <button class="cat-pill" onclick="filterCategory('service', this)">Services</button>
-    </div>
-
-    <div id="addonContainer"></div>
+    <div id="addonDetailView" style="display:none;"></div>
   </section>
 
   <!-- LOCAL HELPER CONNECTION MODAL -->
@@ -282,7 +318,6 @@
     let syncedAddonIds = new Set();
     let activeCategory = "all";
 
-    // Dynamically bind Roblox Creator Store + latest GitHub Release assets
     (async function bindExternalLinks() {
       const storeLink = document.getElementById("pluginStoreLink");
       if (storeLink) storeLink.href = "https://" + "create.roblox." + "com/store/plugins";
@@ -315,6 +350,7 @@
       document.querySelectorAll(".nav-tab").forEach(el => el.classList.remove("active"));
       document.getElementById("sec-" + sec).classList.add("active");
       document.getElementById("tab-" + sec).classList.add("active");
+      if (sec === "addons") closeAddonDetail();
     }
 
     function filterCategory(cat, btn) {
@@ -471,6 +507,7 @@
 
         const card = document.createElement("div");
         card.className = "addon-card";
+        card.onclick = () => openAddonDetail(item.id);
         card.innerHTML = `
           <div class="addon-left">
             ${badgeHtml}
@@ -480,7 +517,7 @@
               <span class="addon-tag">${item.category} • by @${item.author || "community"}</span>
             </div>
           </div>
-          <button class="sync-btn ${isSynced ? "synced" : ""}" title="Sync to Roblox Studio" onclick="handleSyncClick('${item.id}', this)">
+          <button class="sync-btn ${isSynced ? "synced" : ""}" title="Sync to Roblox Studio" onclick="event.stopPropagation(); handleSyncClick('${item.id}', this)">
             ${isSynced ? "Synced ✓" : "+ Studio"}
           </button>
         `;
@@ -489,6 +526,128 @@
 
       container.innerHTML = "";
       container.appendChild(grid);
+    }
+
+    function openAddonDetail(addonId) {
+      const item = allAddons.find(a => a.id === addonId);
+      if (!item) return;
+
+      const listView = document.getElementById("addonsListView");
+      const detailView = document.getElementById("addonDetailView");
+      listView.style.display = "none";
+      detailView.style.display = "block";
+
+      const pkg = item.package_json || {};
+      const manifest = pkg.manifest || {};
+      const cfg = manifest.config || {};
+      const initials = (item.name || "NP").slice(0, 2).toUpperCase();
+      const imgUrl = resolveIconUrl(item);
+      const isSynced = syncedAddonIds.has(item.id);
+
+      const iconHtml = imgUrl
+        ? `<img class="detail-icon-lg" src="${imgUrl}" alt="${item.name}" />`
+        : `<div class="detail-icon-lg">${initials}</div>`;
+
+      const prompts = Array.isArray(cfg.example_prompts) && cfg.example_prompts.length > 0
+        ? cfg.example_prompts
+        : [
+            `Build a modular server-authoritative combat system in _NipoStaging using ${item.name}`,
+            `Refactor my Selected Script for strict Luau type safety and zero memory leaks`,
+            `Generate a clean UI controller and client-server RemoteEvent bridge for this place`
+          ];
+
+      const subApps = [];
+      if (cfg.providers && typeof cfg.providers === "object") {
+        Object.entries(cfg.providers).forEach(([k, v]) => {
+          subApps.push({ name: k.toUpperCase(), desc: `Model: ${v.model || "default"} • ${v.endpoint || ""}` });
+        });
+      }
+      if (subApps.length === 0) {
+        subApps.push({ name: item.name, desc: item.description || "Direct Roblox Studio & NipoHelper integration" });
+      }
+
+      const capLabel = item.category === "provider" ? "Interactive, AI Inference"
+        : item.category === "skill" ? "Architecture, Luau Rules"
+        : "Desktop Bridge, Local Execution";
+
+      detailView.innerHTML = `
+        <div class="detail-wrap">
+          <div class="breadcrumb">
+            <button onclick="closeAddonDetail()">Add-ons</button>
+            <span>›</span>
+            <span style="color:var(--text-main); font-weight:600;">${item.name}</span>
+          </div>
+
+          <div class="detail-header">
+            <div class="detail-title-group">
+              ${iconHtml}
+              <div>
+                <h2 style="font-size:1.5rem; font-weight:800; line-height:1.2;">${item.name}</h2>
+                <p style="color:var(--text-dim); font-size:0.88rem;">By @${item.author || "community"} • ${item.description || ""}</p>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <button class="detail-more-btn" title="Copy Add-on ID" onclick="navigator.clipboard.writeText('${item.id}'); this.textContent='✓'; setTimeout(()=>this.textContent='•••',1200)">•••</button>
+              <button class="detail-cta ${isSynced ? "synced" : ""}" id="detailSyncBtn" onclick="handleDetailSync('${item.id}', this)">
+                ${isSynced ? "Synced to Studio ✓" : "+ Connect to Studio"}
+              </button>
+            </div>
+          </div>
+
+          <div class="prompt-banner">
+            ${prompts.map(p => `
+              <div class="prompt-card" title="Click to copy prompt" onclick="navigator.clipboard.writeText(${JSON.stringify(p)}); this.querySelector('.prompt-arrow').textContent='✓'; setTimeout(()=>this.querySelector('.prompt-arrow').textContent='→',1200)">
+                <p><span class="p-prefix">${item.name}</span>${p}</p>
+                <div class="prompt-arrow">→</div>
+              </div>
+            `).join("")}
+          </div>
+
+          <p class="detail-desc">
+            ${item.description || ""} Sync this <code>.nipoai</code> package to your paired Roblox Studio account to activate it immediately inside <strong>Nipo Settings → ${item.category === "provider" ? "Providers" : "Add-ons"}</strong>.
+          </p>
+
+          <div class="detail-subhead">Modules &amp; Providers <span>${subApps.length}</span></div>
+          <div>
+            ${subApps.map(app => `
+              <div class="app-row">
+                <div class="addon-badge" style="width:36px; height:36px; border-radius:10px; font-size:0.85rem;">⚡</div>
+                <div>
+                  <div style="font-weight:700; font-size:0.92rem;">${app.name}</div>
+                  <div style="color:var(--text-dim); font-size:0.82rem;">${app.desc}</div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+
+          <div class="detail-subhead" style="margin-top:24px;">Information</div>
+          <table class="info-table">
+            <tr><td>Capabilities</td><td>${capLabel}</td></tr>
+            <tr><td>Developer</td><td>@${item.author || "community"}</td></tr>
+            <tr><td>Category</td><td style="text-transform:capitalize;">${item.category || "addon"}</td></tr>
+            <tr><td>Package ID</td><td><code>${item.id}</code></td></tr>
+            <tr><td>Version</td><td>${manifest.version || "1.0.0"}</td></tr>
+          </table>
+        </div>
+      `;
+    }
+
+    function closeAddonDetail() {
+      document.getElementById("addonDetailView").style.display = "none";
+      document.getElementById("addonsListView").style.display = "block";
+    }
+
+    async function handleDetailSync(addonId, btn) {
+      btn.textContent = "Syncing...";
+      const ok = await window.nipoAuth.syncAddonToRoblox(addonId);
+      if (ok) {
+        syncedAddonIds.add(addonId);
+        btn.textContent = "Synced to Studio ✓";
+        btn.classList.add("synced");
+        renderAddons();
+      } else {
+        btn.textContent = "+ Connect to Studio";
+      }
     }
 
     async function handleSyncClick(addonId, btn) {
