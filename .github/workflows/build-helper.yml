@@ -5,6 +5,11 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v2.0.0)"
+        required: true
+        default: "v2.0.0"
 
 permissions:
   contents: write
@@ -17,18 +22,18 @@ jobs:
         include:
           - os: windows-latest
             artifact_name: NipoHelper-Windows.exe
-            pyinstaller_args: --onefile --noconsole --name NipoHelper
-            output_path: dist/NipoHelper.exe
+            pyinstaller_args: --onefile --noconsole --name NipoHelper-Windows
+            output_path: dist/NipoHelper-Windows.exe
 
           - os: macos-latest
             artifact_name: NipoHelper-macOS.zip
-            pyinstaller_args: --onefile --windowed --name NipoHelper
+            pyinstaller_args: --onefile --windowed --name NipoHelper-macOS
             output_path: dist/NipoHelper-macOS.zip
 
           - os: ubuntu-latest
             artifact_name: NipoHelper-Linux
-            pyinstaller_args: --onefile --name NipoHelper
-            output_path: dist/NipoHelper
+            pyinstaller_args: --onefile --name NipoHelper-Linux
+            output_path: dist/NipoHelper-Linux
 
     runs-on: ${{ matrix.os }}
 
@@ -54,7 +59,7 @@ jobs:
         if: matrix.os == 'macos-latest'
         run: |
           cd dist
-          zip -r NipoHelper-macOS.zip NipoHelper
+          zip -r NipoHelper-macOS.zip NipoHelper-macOS.app NipoHelper-macOS
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -64,7 +69,6 @@ jobs:
 
   release:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
 
     steps:
@@ -77,5 +81,6 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
           files: artifacts/*
           generate_release_notes: true
