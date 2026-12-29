@@ -3,39 +3,40 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nipo Developer Platform — Build &amp; Publish .nipoai Add-ons</title>
+  <title>Nipo Developer Studio — .nipoai Creator Dashboard</title>
   <link rel="icon" type="image/png" href="nipo_light.png" />
   <link rel="stylesheet" href="dev.css" />
 </head>
 <body>
 
   <header>
-    <div style="display:flex; align-items:center; gap:12px;">
-      <a class="brand" href="index.html">
-        <img src="nipo_light.png" alt="Nipo" />
-        <span>nipo</span>
-      </a>
-      <span class="badge-dev">Developers</span>
-    </div>
+    <a class="brand" href="index.html">
+      <img src="nipo_light.png" alt="Nipo" />
+      <span>nipo</span>
+      <span class="badge-dev">DEVELOPER</span>
+    </a>
 
     <div class="nav-right" id="navGuest">
-      <a class="btn" href="index.html">← Back to Nipo</a>
+      <a class="btn" href="index.html">← Store</a>
       <button class="btn btn-primary" onclick="window.nipoAuth.openModal(false)">Sign In</button>
     </div>
 
     <div class="nav-right" id="navAuthed" style="display:none;">
-      <button class="btn" onclick="showView('dashboard')">My Add-ons</button>
+      <button class="btn" onclick="showView('dashboard')">Creations</button>
+      <button class="btn btn-primary" onclick="createNewAddonInIDE()">+ Create .nipoai</button>
+
       <div class="profile-wrap">
         <div class="user-pill" onclick="toggleProfileMenu(event)">
-          <img id="navAvatar" src="" alt="" />
-          <span id="navUser">@dev</span>
-          <span style="font-size:0.7rem; color:var(--text-dim);">▼</span>
+          <img id="navAvatar" src="nipo_light.png" alt="Avatar" />
+          <span id="navUser">@developer</span>
+          <span style="color:var(--text-dim); font-size:0.7rem;">▾</span>
         </div>
+
         <div class="dropdown-menu" id="profileDropdown">
-          <button class="drop-item" onclick="openProfileView()">Profile &amp; Connections</button>
-          <button class="drop-item" onclick="openSettingsView('general')">Settings</button>
+          <button class="drop-item" onclick="openProfileView()"><span>Profile</span><span>👤</span></button>
+          <button class="drop-item" onclick="openSettingsView('general')"><span>Settings</span><span>⚙</span></button>
           <div class="drop-divider"></div>
-          <button class="drop-item drop-danger" onclick="signOutUser()">Sign Out</button>
+          <button class="drop-item drop-danger" onclick="signOutUser()"><span>Sign Out</span><span>↪</span></button>
         </div>
       </div>
     </div>
@@ -44,196 +45,387 @@
   <!-- VIEW 1: LANDING -->
   <section id="view-landing" class="view active">
     <div class="dev-hero">
-      <div class="badge-dev" style="display:inline-block; margin-bottom:16px;">Nipo Add-on SDK &amp; .nipoai Compiler</div>
-      <h1>Build, manage, and publish <span>.nipoai add-ons</span> for Roblox Studio.</h1>
+      <div class="badge-dev" style="display:inline-block; margin-bottom:16px;">NIPO .NIPOAI PACKAGE PLATFORM</div>
+      <h1>Build, compile &amp; publish <span>.nipoai add-ons</span> for Roblox Studio.</h1>
       <p>
-        Create custom AI providers, Luau architecture skills, Blender bridges, and web services.
-        Arrange modular editor panels, copy our <code>SKILL.md</code> spec into Claude or ChatGPT, compile into a single <code>.nipoai</code> bundle, and publish with one click.
+        Create custom AI providers, Luau system skills, or local desktop software bridges.
+        Manage analytics, visibility, and package configs in a Creator Dashboard built for Nipo developers.
       </p>
       <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
-        <button class="btn btn-primary" style="padding:14px 26px; font-size:0.95rem;" onclick="window.nipoAuth.openModal(false)">
-          Sign In to Developer Studio →
+        <button class="btn btn-primary" style="padding:13px 24px; font-size:0.95rem;" onclick="window.nipoAuth.openModal(false)">
+          Sign In to Developer Studio
         </button>
-        <button class="btn" style="padding:14px 22px; font-size:0.95rem;" onclick="createNewAddonInIDE()">
-          Open Modular IDE
+        <button class="btn" style="padding:13px 22px; font-size:0.95rem;" onclick="createNewAddonInIDE()">
+          Open IDE Sandbox →
         </button>
       </div>
 
       <div class="feature-row">
         <div class="card">
-          <h3>1. Compiled .nipoai Format</h3>
-          <p>Packs your <code>manifest.json</code>, Roblox Studio <code>plugin.luau</code> hooks, and <code>helper.py</code> desktop scripts into one clean, portable add-on file.</p>
+          <h3>1. Single-File .nipoai Format</h3>
+          <p>Compiles <code>manifest.json</code>, <code>plugin.luau</code>, and <code>helper.py</code> into one portable JSON bundle ready for Studio or GitHub.</p>
         </div>
         <div class="card">
-          <h3>2. Public &amp; Private Visibility</h3>
-          <p>Set <code>"visibility": "private"</code> while testing or unpublish anytime from your dashboard—private add-ons are automatically hidden from the public store and plugin.</p>
+          <h3>2. Roblox-Style Creator Hub</h3>
+          <p>Manage visibility, edit basic info, inspect live Studio sync counts, and push updates to your add-on from one clean dashboard.</p>
         </div>
         <div class="card">
-          <h3>3. Claude &amp; ChatGPT Skill Ready</h3>
-          <p>Copy our built-in <code>SKILL.md</code> specification into Claude Code, ChatGPT, or Cursor to generate valid <code>.nipoai</code> files and import them straight into the editor.</p>
+          <h3>3. AI-Ready SKILL.md</h3>
+          <p>Copy our built-in <code>SKILL.md</code> prompt into Claude Code or Cursor to generate valid <code>.nipoai</code> add-ons automatically.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- VIEW 2: DASHBOARD -->
+  <!-- VIEW 2: CREATIONS LIST (MY ADD-ONS) -->
   <section id="view-dashboard" class="view">
     <div class="container">
       <div class="dash-top">
         <div>
-          <h2 style="font-size:1.75rem; font-weight:800;">Developer Studio</h2>
-          <p style="color:var(--text-dim); font-size:0.92rem;">Manage your compiled <code>.nipoai</code> packages, public/private visibility, and Store listings.</p>
+          <h2 style="font-size:1.75rem; font-weight:800;">Creations</h2>
+          <p style="color:var(--text-dim); font-size:0.9rem;">Select an add-on to open its Creator Dashboard, or create a new <code>.nipoai</code> package.</p>
         </div>
         <div style="display:flex; gap:10px;">
           <button class="btn" onclick="refreshMyAddons()">↻ Refresh</button>
-          <button class="btn btn-primary" onclick="createNewAddonInIDE()">+ Create New Add-on</button>
+          <button class="btn btn-primary" onclick="createNewAddonInIDE()">+ Create .nipoai Add-on</button>
         </div>
       </div>
-      <div id="dashboardContent"><p style="color:var(--text-dim);">Loading your add-ons...</p></div>
+      <div id="dashboardContent"></div>
     </div>
   </section>
 
-  <!-- VIEW 3: PROFILE & CONNECTED ACCOUNTS -->
+  <!-- VIEW 2B: ROBLOX CREATOR DASHBOARD FOR SELECTED ADD-ON -->
+  <section id="view-manage" class="view">
+    <div class="creator-shell">
+      <aside class="creator-sidebar">
+        <div class="creator-exp-head" onclick="showView('dashboard')" title="Back to Creations">
+          <img id="mgrSideIcon" src="nipo_light.png" alt="Icon" />
+          <span id="mgrSideTitle">Add-on Name</span>
+          <span style="color:var(--text-dim); margin-left:auto;">⋮</span>
+        </div>
+
+        <button class="c-nav-btn active" id="cnav-overview" onclick="switchCreatorTab('overview')">Overview</button>
+
+        <div class="c-nav-group">Publishing Settings</div>
+        <button class="c-nav-btn" id="cnav-basic" onclick="switchCreatorTab('basic')">Basic Info</button>
+        <button class="c-nav-btn" id="cnav-access" onclick="switchCreatorTab('access')">Access &amp; Visibility</button>
+
+        <div class="c-nav-group">Configurations</div>
+        <button class="c-nav-btn" id="cnav-config" onclick="switchCreatorTab('config')">Config &amp; Endpoints</button>
+        <button class="c-nav-btn" id="cnav-prompts" onclick="switchCreatorTab('prompts')">Example Prompts</button>
+      </aside>
+
+      <main class="creator-main">
+        <div class="c-breadcrumb">
+          <button onclick="showView('dashboard')">Creations</button>
+          <span>/</span>
+          <span id="mgrCrumbName" style="color:var(--text-main);">Add-on</span>
+          <span>/</span>
+          <span id="mgrCrumbTab">Overview</span>
+        </div>
+
+        <!-- TAB 1: OVERVIEW (Matches Roblox Creator Dashboard) -->
+        <div class="c-tab-pane active" id="ctab-overview">
+          <div class="c-hero-card">
+            <img id="mgrHeroIcon" class="c-hero-thumb" src="nipo_light.png" alt="Thumbnail" />
+            <div class="c-hero-meta">
+              <h2 id="mgrHeroTitle">Add-on Name</h2>
+              <div class="c-meta-line">Add-on access: <strong id="mgrHeroAccess">Public</strong></div>
+              <div class="c-meta-line">Category: <strong id="mgrHeroCat" style="text-transform:capitalize;">Provider</strong> • Package ID: <code id="mgrHeroId">addon-id</code></div>
+              <div class="c-meta-line">Last updated: <span id="mgrHeroUpdated">—</span></div>
+              <div class="c-stat-pills">
+                <span>👍 100%</span>
+                <span>🔌 <strong id="mgrHeroSyncs">0</strong> Studio Syncs</span>
+                <span>📦 v<span id="mgrHeroVer">1.0.0</span></span>
+              </div>
+            </div>
+            <div class="c-hero-actions">
+              <button class="btn btn-primary" style="padding:10px 18px;" onclick="editManagedInIDE()">Edit in IDE</button>
+              <a class="btn" href="index.html" target="_blank">View on Store</a>
+              <button class="btn" onclick="exportManagedNipoai()">Export .nipoai</button>
+            </div>
+          </div>
+
+          <div style="margin-bottom:26px;">
+            <h3 style="font-size:1.1rem; font-weight:800; margin-bottom:4px;">Get Started</h3>
+            <p style="color:var(--text-dim); font-size:0.86rem; margin-bottom:14px;">Use these tools to grow your add-on installs and configure Studio behavior.</p>
+
+            <div class="c-cards-3">
+              <div class="c-action-card">
+                <div>
+                  <h4>🔗 Share your add-on</h4>
+                  <p>Share your add-on link with Roblox developers so they can sync it in one click.</p>
+                </div>
+                <button class="c-link-btn" onclick="copyManagedShareLink()">Copy link</button>
+              </div>
+
+              <div class="c-action-card">
+                <div>
+                  <h4>⚙ Configure endpoints &amp; keys</h4>
+                  <p>Customize API endpoints, model IDs, and rate-limit upgrade links for Studio users.</p>
+                </div>
+                <button class="c-link-btn" onclick="switchCreatorTab('config')">Configure settings</button>
+              </div>
+
+              <div class="c-action-card">
+                <div>
+                  <h4>🚀 Publish regular updates</h4>
+                  <p>Edit <code>plugin.luau</code>, <code>helper.py</code>, or <code>manifest.json</code> in the IDE to push live updates.</p>
+                </div>
+                <button class="c-link-btn" onclick="editManagedInIDE()">Update now</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="c-analytics-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+              <div>
+                <h3 style="font-size:1.05rem; font-weight:800;">7-Day Rolling Performance Overview</h3>
+                <p style="color:var(--text-dim); font-size:0.8rem;">Live telemetry synced from Nipo Store &amp; Roblox Studio</p>
+              </div>
+              <span class="badge-dev">Last 7 days</span>
+            </div>
+
+            <div class="c-metrics-grid">
+              <div class="c-metric">
+                <span class="c-m-label">Active Studio Syncs</span>
+                <strong class="c-m-val" id="mgrMetricSyncs">0</strong>
+              </div>
+              <div class="c-metric">
+                <span class="c-m-label">Visibility Status</span>
+                <strong class="c-m-val" id="mgrMetricVis" style="color:var(--accent);">Public</strong>
+              </div>
+              <div class="c-metric">
+                <span class="c-m-label">Package Format</span>
+                <strong class="c-m-val">.nipoai v1</strong>
+              </div>
+              <div class="c-metric">
+                <span class="c-m-label">Avg Studio Latency</span>
+                <strong class="c-m-val">~180 ms</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: BASIC INFO -->
+        <div class="c-tab-pane" id="ctab-basic">
+          <div class="card" style="max-width:680px;">
+            <h3 style="margin-bottom:16px;">Basic Info</h3>
+            <div class="field">
+              <label>Add-on Name</label>
+              <input class="input" id="mgrEditName" type="text" />
+            </div>
+            <div class="field">
+              <label>Description</label>
+              <textarea class="input" id="mgrEditDesc" rows="3"></textarea>
+            </div>
+            <div class="field">
+              <label>Category</label>
+              <select id="mgrEditCat">
+                <option value="provider">Provider (AI Model / API)</option>
+                <option value="skill">Skill (Luau System / Prompt Rules)</option>
+                <option value="software">Software (Local Helper Bridge)</option>
+                <option value="service">Service (External API)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Roblox Decal Icon ID</label>
+              <input class="input" id="mgrEditIconId" type="text" placeholder="rbxassetid://6034287594" />
+            </div>
+            <button class="btn btn-primary" onclick="saveManagedBasicInfo()">Save Changes</button>
+          </div>
+        </div>
+
+        <!-- TAB 3: ACCESS & VISIBILITY -->
+        <div class="c-tab-pane" id="ctab-access">
+          <div class="card" style="max-width:680px; margin-bottom:20px;">
+            <h3 style="margin-bottom:8px;">Access &amp; Store Visibility</h3>
+            <p style="margin-bottom:16px;">Control whether this add-on is discoverable on Nipo Store and inside the Roblox Studio plugin.</p>
+            <div class="field">
+              <label>Visibility</label>
+              <select id="mgrEditVis">
+                <option value="public">Public (Listed on Nipo Store &amp; Studio)</option>
+                <option value="private">Private (Hidden draft — only you can edit)</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" onclick="saveManagedAccess()">Save Access Settings</button>
+          </div>
+
+          <div class="danger-zone" style="max-width:680px;">
+            <h3>Archive / Delete Add-on</h3>
+            <p style="color:var(--text-dim); font-size:0.84rem;">Permanently remove this add-on package from Nipo Store and Supabase.</p>
+            <div class="danger-row">
+              <span style="font-size:0.84rem;">This action cannot be undone.</span>
+              <button class="btn btn-danger" onclick="deleteManagedAddon()">Delete Permanently</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: CONFIG & ENDPOINTS -->
+        <div class="c-tab-pane" id="ctab-config">
+          <div class="card" style="max-width:680px;">
+            <h3 style="margin-bottom:8px;">Manifest Config &amp; Rate-Limit Link</h3>
+            <p style="margin-bottom:16px;">Edit your add-on's runtime configuration directly without opening the full code editor.</p>
+            <div id="mgrConfigFields"></div>
+            <button class="btn btn-primary" style="margin-top:8px;" onclick="saveManagedConfig()">Save Configuration</button>
+          </div>
+        </div>
+
+        <!-- TAB 5: EXAMPLE PROMPTS -->
+        <div class="c-tab-pane" id="ctab-prompts">
+          <div class="card" style="max-width:680px;">
+            <h3 style="margin-bottom:8px;">Storefront Example Prompts</h3>
+            <p style="margin-bottom:16px;">These 3 prompts appear inside the showcase banner on your add-on's detail page.</p>
+            <div class="field"><label>Prompt 1</label><input class="input" id="mgrPrompt1" type="text" /></div>
+            <div class="field"><label>Prompt 2</label><input class="input" id="mgrPrompt2" type="text" /></div>
+            <div class="field"><label>Prompt 3</label><input class="input" id="mgrPrompt3" type="text" /></div>
+            <button class="btn btn-primary" onclick="saveManagedPrompts()">Save Example Prompts</button>
+          </div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- VIEW 3: PROFILE -->
   <section id="view-profile" class="view">
     <div class="account-box">
-      <div style="display:flex; align-items:center; gap:16px; margin-bottom:22px;">
-        <img id="profAvatar" src="" alt="" style="width:64px; height:64px; border-radius:50%; border:2px solid var(--accent);" />
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:22px;">
+        <div style="display:flex; align-items:center; gap:14px;">
+          <img id="profAvatar" src="nipo_light.png" alt="Avatar" style="width:54px; height:54px; border-radius:50%; border:2px solid var(--accent);" />
+          <div>
+            <h2 id="profName" style="font-size:1.3rem;">@developer</h2>
+            <p id="profEmail" style="color:var(--text-dim); font-size:0.85rem;">Nipo Developer</p>
+          </div>
+        </div>
+        <button class="btn" onclick="showView('dashboard')">← Creations</button>
+      </div>
+
+      <div class="conn-row">
         <div>
-          <h2 id="profName" style="font-size:1.4rem; font-weight:800;">@developer</h2>
-          <p id="profEmail" style="color:var(--text-dim); font-size:0.86rem;">Nipo Developer Account</p>
+          <strong>Authentication Session</strong>
+          <p style="color:var(--text-dim); font-size:0.82rem;">Signed in via Nipo Unified Auth</p>
         </div>
+        <span class="badge-dev">Active</span>
       </div>
-
-      <div class="card" style="background:var(--bg-input); margin-bottom:18px;">
-        <div style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.8px; color:var(--text-dim); font-weight:700; margin-bottom:8px;">
-          Connected Accounts
+      <div class="conn-row">
+        <div>
+          <strong>Published .nipoai Packages</strong>
+          <p style="color:var(--text-dim); font-size:0.82rem;">Total add-ons owned by your account</p>
         </div>
-        <div class="conn-row">
-          <div>
-            <strong style="font-size:0.9rem;">Roblox Studio</strong>
-            <p id="connRobloxStatus" style="font-size:0.8rem; color:var(--text-dim);">Not linked yet</p>
-          </div>
-          <button class="btn btn-primary" style="padding:5px 12px; font-size:0.78rem;" onclick="window.nipoAuth.openModal(true)">Link / Switch</button>
-        </div>
-        <div class="conn-row">
-          <div>
-            <strong style="font-size:0.9rem;">GitHub</strong>
-            <p id="connGithubStatus" style="font-size:0.8rem; color:var(--text-dim);">Not linked</p>
-          </div>
-          <button class="btn" style="padding:5px 12px; font-size:0.78rem;" onclick="window.nipoAuth.signInOAuth('github')">Connect</button>
-        </div>
-        <div class="conn-row">
-          <div>
-            <strong style="font-size:0.9rem;">Email</strong>
-            <p id="connEmailStatus" style="font-size:0.8rem; color:var(--text-dim);">Not linked</p>
-          </div>
-          <button class="btn" style="padding:5px 12px; font-size:0.78rem;" onclick="window.nipoAuth.openModal(false)">Manage</button>
-        </div>
-      </div>
-
-      <div class="card" style="background:var(--bg-input); margin-bottom:18px;">
-        <div style="display:flex; justify-content:space-between;">
-          <span style="color:var(--text-dim); font-size:0.86rem;">Published Add-ons</span>
-          <strong id="profAddonCount" style="color:var(--accent);">0</strong>
-        </div>
-      </div>
-
-      <div style="display:flex; justify-content:flex-end; gap:10px;">
-        <button class="btn" onclick="openSettingsView('general')">Manage Settings</button>
-        <button class="btn btn-primary" onclick="showView('dashboard')">Back to Studio</button>
+        <strong id="profAddonCount" style="color:var(--accent); font-size:1.1rem;">0</strong>
       </div>
     </div>
   </section>
 
-  <!-- VIEW 4: SETTINGS -->
+  <!-- VIEW 4: DEVELOPER SETTINGS -->
   <section id="view-settings" class="view">
     <div class="settings-shell">
       <aside class="set-sidebar">
         <div class="set-sidebar-title">Developer Settings</div>
-        <button class="set-nav-btn active" id="snav-general" onclick="switchSettingsTab('general')">General &amp; Publishing</button>
-        <button class="set-nav-btn danger-tab" id="snav-privacy" onclick="switchSettingsTab('privacy')">Privacy &amp; Danger Zone</button>
+        <button class="set-nav-btn active" id="snav-general" onclick="switchSettingsTab('general')">General</button>
+        <button class="set-nav-btn danger-tab" id="snav-danger" onclick="switchSettingsTab('danger')">Danger Zone</button>
+        <div style="margin-top:auto; padding-top:16px;">
+          <button class="btn" style="width:100%; justify-content:center;" onclick="showView('dashboard')">← Back to Creations</button>
+        </div>
       </aside>
 
-      <div class="set-content">
+      <main class="set-content">
         <div class="set-tab-pane active" id="stab-general">
-          <h2 style="font-size:1.5rem; font-weight:800; margin-bottom:6px;">General &amp; Publishing</h2>
-          <p style="color:var(--text-dim); font-size:0.88rem; margin-bottom:24px;">Control how new <code>.nipoai</code> projects behave when created or published.</p>
-          <div class="field">
-            <label>Default Visibility for New Add-ons</label>
-            <select id="setDefaultVis">
-              <option value="public">Public (Listed immediately in Nipo Store)</option>
-              <option value="private">Private (Hidden draft until published)</option>
-            </select>
-          </div>
-          <div class="field" style="display:flex; align-items:center; gap:10px; margin-top:20px;">
-            <input type="checkbox" id="setAutoCopy" style="width:16px; height:16px; accent-color:var(--accent);" />
-            <label for="setAutoCopy" style="margin:0; color:var(--text-main);">Automatically copy Add-on ID after publishing</label>
-          </div>
-          <div style="display:flex; justify-content:flex-end; margin-top:28px;">
-            <button class="btn btn-primary" onclick="saveAccountSettings()">Save General Settings</button>
+          <h2 style="font-size:1.5rem; margin-bottom:6px;">General Preferences</h2>
+          <p style="color:var(--text-dim); font-size:0.9rem; margin-bottom:24px;">Configure default publishing behavior for new <code>.nipoai</code> projects.</p>
+
+          <div class="card">
+            <div class="field">
+              <label>Default Visibility for New Add-ons</label>
+              <select id="setDefaultVis">
+                <option value="public">Public (Visible on Nipo Store &amp; Studio)</option>
+                <option value="private">Private (Hidden draft until published)</option>
+              </select>
+            </div>
+
+            <div class="field" style="display:flex; align-items:center; justify-content:space-between; margin-top:16px; padding-top:14px; border-top:1px solid var(--border-dim);">
+              <div>
+                <strong style="font-size:0.88rem;">Auto-copy Add-on ID on Publish</strong>
+                <p style="color:var(--text-dim); font-size:0.8rem;">Copies the package ID to your clipboard after publishing.</p>
+              </div>
+              <input type="checkbox" id="setAutoCopy" checked style="width:18px; height:18px; accent-color:var(--accent);" />
+            </div>
+
+            <div style="margin-top:18px;">
+              <button class="btn btn-primary" onclick="saveAccountSettings()">Save Preferences</button>
+            </div>
           </div>
         </div>
 
-        <div class="set-tab-pane" id="stab-privacy">
-          <h2 style="font-size:1.5rem; font-weight:800; margin-bottom:6px;">Privacy &amp; GDPR</h2>
-          <p style="color:var(--text-dim); font-size:0.88rem; margin-bottom:22px;">Your preferences are saved strictly in your local browser storage.</p>
+        <div class="set-tab-pane" id="stab-danger">
+          <h2 style="font-size:1.5rem; margin-bottom:6px; color:var(--danger);">Danger Zone</h2>
+          <p style="color:var(--text-dim); font-size:0.9rem; margin-bottom:24px;">Irreversible actions affecting your Nipo Store packages and developer data.</p>
+
           <div class="danger-zone">
-            <h3>Danger Zone</h3>
-            <p style="color:var(--text-dim); font-size:0.86rem;">In accordance with EU GDPR regulations, you can permanently erase your Nipo developer account and directory listings at any time.</p>
+            <h3>Delete Developer Account &amp; Data</h3>
+            <p style="color:var(--text-dim); font-size:0.85rem;">Permanently removes all <code>.nipoai</code> add-ons you published to Nipo Store and clears your local session.</p>
             <div class="danger-row">
-              <div>
-                <strong style="font-size:0.9rem; color:var(--danger);">Delete Developer Account &amp; Data</strong>
-                <p style="color:var(--text-dim); font-size:0.82rem;">Permanently removes your add-on listings from Nipo's database, clears local preferences, and signs you out.</p>
-              </div>
+              <span style="font-size:0.84rem; color:var(--text-main);">Once deleted, your published add-ons cannot be recovered.</span>
               <button class="btn btn-danger" onclick="deleteDeveloperAccount()">Delete Account</button>
             </div>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   </section>
 
-  <!-- VIEW 5: CAULDRON MODULAR WORKSPACE -->
+  <!-- VIEW 5: CAULDRON MODULAR WORKBENCH IDE -->
   <section id="view-ide" class="view">
     <div class="cauldron-toolbar">
       <div class="toolbar-group">
-        <button class="btn" style="padding:4px 10px; font-size:0.76rem;" onclick="showView(ghUser ? 'dashboard' : 'landing')">← Studio</button>
-        <strong id="ideTitleDisplay" style="font-size:0.86rem;">My Custom Add-on</strong>
+        <button class="btn" onclick="showView('dashboard')">← Creations</button>
+        <strong id="ideTitleDisplay" style="font-size:0.9rem;">Untitled Add-on</strong>
         <span id="ideVisBadge" class="vis-badge vis-public">public</span>
-        <button class="btn" style="padding:4px 10px; font-size:0.76rem;" onclick="toggleAddPanelMenu(event)">+ Panel</button>
-        <div class="add-panel-menu" id="addPanelMenu" onclick="event.stopPropagation()">
-          <button class="drop-item" onclick="openModularPanel('panel-files')">Files Explorer</button>
-          <button class="drop-item" onclick="openModularPanel('panel-props')">Properties</button>
-          <button class="drop-item" onclick="openModularPanel('panel-code')">Code Editor</button>
-          <button class="drop-item" onclick="openModularPanel('panel-skill')">SKILL.md (Claude / GPT)</button>
+
+        <button class="btn" onclick="toggleAddPanelMenu(event)">+ Panel ▾</button>
+        <div class="add-panel-menu" id="addPanelMenu">
+          <button class="drop-item" onclick="openModularPanel('panel-files')"><span>Files Explorer</span><span>📁</span></button>
+          <button class="drop-item" onclick="openModularPanel('panel-editor')"><span>Code Editor</span><span>⌨</span></button>
+          <button class="drop-item" onclick="openModularPanel('panel-props')"><span>Properties</span><span>🎛</span></button>
+          <button class="drop-item" onclick="openModularPanel('panel-skill')"><span>SKILL.md AI Spec</span><span>🤖</span></button>
         </div>
       </div>
 
       <div class="toolbar-group">
-        <input type="file" id="unpackInput" accept=".nipoai,.json" style="display:none;" onchange="unpackLocalFile(event)" />
-        <button class="btn" style="padding:4px 10px; font-size:0.76rem;" onclick="document.getElementById('unpackInput').click()">Open .nipoai</button>
-        <button class="btn" style="padding:4px 10px; font-size:0.76rem;" onclick="downloadCompiledNipoai()">Compile .nipoai</button>
-        <button class="btn btn-primary" style="padding:4px 12px; font-size:0.76rem;" onclick="publishCurrentProject()">Publish</button>
+        <label class="btn" style="cursor:pointer;">
+          Import .nipoai
+          <input type="file" id="unpackFileInput" accept=".nipoai,.json" style="display:none;" onchange="unpackLocalFile(event)" />
+        </label>
+        <button class="btn" onclick="downloadCompiledNipoai()">Compile .nipoai</button>
+        <button class="btn btn-primary" onclick="publishCurrentProject()">Publish</button>
       </div>
     </div>
 
     <div class="cauldron-board" id="cauldronBoard">
       <div class="cauldron-panel narrow" id="panel-files" draggable="true">
         <div class="cauldron-panel-head">
-          <span>⋮⋮ Files</span>
+          <span>⋮⋮ Explorer</span>
           <button class="panel-close" onclick="closeModularPanel('panel-files')">×</button>
         </div>
         <div class="cauldron-panel-body">
           <div>
-            <div class="pane-label">Package Structure</div>
-            <div class="file-row active" id="f-manifest.json" onclick="switchIdeFile('manifest.json')"><span>manifest.json</span><span>META</span></div>
+            <div class="pane-label">Package Files</div>
+            <div class="file-row active" id="f-manifest.json" onclick="switchIdeFile('manifest.json')"><span>manifest.json</span><span>JSON</span></div>
             <div class="file-row" id="f-plugin.luau" onclick="switchIdeFile('plugin.luau')"><span>plugin.luau</span><span>LUAU</span></div>
             <div class="file-row" id="f-helper.py" onclick="switchIdeFile('helper.py')"><span>helper.py</span><span>PY</span></div>
           </div>
-          <p style="margin-top:auto; font-size:0.76rem; color:var(--text-dim); line-height:1.45;">
-            Drag any header (<code>⋮⋮</code>) to reorder panels or click <code>+ Panel</code> to restore closed panes.
-          </p>
+          <div style="margin-top:auto;">
+            <button class="btn" style="width:100%; justify-content:center;" onclick="copyNipoSkillPrompt()">Copy SKILL.md Prompt</button>
+          </div>
         </div>
+      </div>
+
+      <div class="cauldron-panel wide" id="panel-editor" draggable="true">
+        <div class="cauldron-panel-head">
+          <span>⋮⋮ Editor — <span id="activeFileIndicator" style="color:var(--accent);">manifest.json</span></span>
+          <button class="panel-close" onclick="closeModularPanel('panel-editor')">×</button>
+        </div>
+        <textarea id="codeEditor" spellcheck="false"></textarea>
       </div>
 
       <div class="cauldron-panel narrow" id="panel-props" draggable="true">
@@ -243,53 +435,47 @@
         </div>
         <div class="cauldron-panel-body">
           <div class="field">
-            <label>Add-on Icon (Upload or Roblox ID)</label>
+            <label>Add-on Icon (PNG / JPG)</label>
             <div style="display:flex; align-items:center; gap:10px;">
-              <img id="ideIconPreview" src="nipo_light.png" alt="Icon" style="width:42px; height:42px; border-radius:10px; object-fit:cover; border:1px solid var(--border-dim);" />
-              <input type="file" id="ideIconUpload" accept="image/*" style="display:none;" onchange="handleIconUpload(event)" />
-              <button class="btn" style="padding:5px 10px; font-size:0.76rem;" onclick="document.getElementById('ideIconUpload').click()">Upload Icon</button>
+              <img id="ideIconPreview" src="nipo_light.png" alt="Icon" style="width:40px; height:40px; border-radius:10px; border:1px solid var(--border-dim); object-fit:cover; background:var(--bg-input);" />
+              <label class="btn" style="cursor:pointer; flex:1; justify-content:center;">
+                Upload Icon
+                <input type="file" id="ideIconUpload" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="handleIconUpload(event)" />
+              </label>
             </div>
           </div>
-          <div class="field"><label>Roblox Icon ID (Optional)</label><input class="input" id="ideIconId" placeholder="rbxassetid://6034287594" oninput="syncPropsToManifest()" /></div>
-          <div class="field"><label>Add-on Name</label><input class="input" id="ideName" oninput="syncPropsToManifest()" /></div>
-          <div class="field"><label>Source URL (Optional)</label><input class="input" id="ideRepoName" placeholder="https://github.com..." /></div>
+          <div class="field"><label>Add-on Name</label><input class="input" id="ideName" type="text" oninput="syncPropsToManifest()" /></div>
+          <div class="field"><label>Roblox Decal ID (Optional)</label><input class="input" id="ideIconId" type="text" placeholder="rbxassetid://..." oninput="syncPropsToManifest()" /></div>
           <div class="field">
             <label>Category</label>
             <select id="ideCat" onchange="syncPropsToManifest()">
-              <option value="provider">Provider</option>
-              <option value="skill">Skill</option>
-              <option value="software">Software</option>
-              <option value="service">Service</option>
+              <option value="provider">Provider (AI Model)</option>
+              <option value="skill">Skill (Luau / Prompt)</option>
+              <option value="software">Software (Local App)</option>
+              <option value="service">Service (API)</option>
             </select>
           </div>
           <div class="field">
             <label>Visibility</label>
             <select id="ideVis" onchange="syncPropsToManifest()">
-              <option value="public">Public (Store &amp; Plugin)</option>
-              <option value="private">Private (Hidden)</option>
+              <option value="public">Public (Nipo Store)</option>
+              <option value="private">Private (Only You)</option>
             </select>
           </div>
-          <div class="field"><label>Description</label><input class="input" id="ideDesc" oninput="syncPropsToManifest()" /></div>
+          <div class="field"><label>Description</label><textarea class="input" id="ideDesc" rows="2" oninput="syncPropsToManifest()"></textarea></div>
+          <div class="field"><label>GitHub Repo URL (Optional)</label><input class="input" id="ideRepoName" type="text" placeholder="https://github.com" /></div>
         </div>
       </div>
 
-      <div class="cauldron-panel wide" id="panel-code" draggable="true">
+      <div class="cauldron-panel narrow hidden-panel" id="panel-skill" draggable="true">
         <div class="cauldron-panel-head">
-          <span>⋮⋮ Code — <strong id="activeFileIndicator" style="color:var(--text-main);">manifest.json</strong></span>
-          <button class="panel-close" onclick="closeModularPanel('panel-code')">×</button>
-        </div>
-        <textarea id="codeEditor" spellcheck="false" oninput="files[activeFile] = this.value"></textarea>
-      </div>
-
-      <div class="cauldron-panel narrow" id="panel-skill" draggable="true">
-        <div class="cauldron-panel-head">
-          <span>⋮⋮ SKILL.md (AI Spec)</span>
+          <span>⋮⋮ SKILL.md Spec</span>
           <button class="panel-close" onclick="closeModularPanel('panel-skill')">×</button>
         </div>
         <div class="cauldron-panel-body">
-          <p style="font-size:0.8rem; color:var(--text-dim); line-height:1.45;">Copy this skill prompt into Claude Code, ChatGPT, or Cursor so your AI knows Nipo's exact <code>.nipoai</code> format.</p>
-          <button class="btn btn-primary" style="width:100%; justify-content:center;" onclick="copyNipoSkillPrompt()">Copy SKILL.md Prompt</button>
-          <div class="skill-pre" id="skillDocPreview"></div>
+          <p style="font-size:0.78rem; color:var(--text-dim);">Paste this spec into Claude Code, ChatGPT, or Cursor to generate a complete <code>.nipoai</code> file.</p>
+          <button class="btn btn-primary" style="width:100%; justify-content:center;" onclick="copyNipoSkillPrompt()">Copy SKILL.md</button>
+          <pre class="skill-pre" id="skillDocPreview"></pre>
         </div>
       </div>
     </div>
@@ -297,39 +483,8 @@
 
   <div class="toast" id="toast"></div>
 
-  <script>
-    window.loadSupabase = function(onReady) {
-      const s = document.createElement("script");
-      s.src = "https://" + "cdn.jsdelivr." + "net/npm/@supabase/supabase-js@2";
-      s.onload = onReady;
-      document.head.appendChild(s);
-    };
-  </script>
   <script src="nipo-auth.js"></script>
   <script src="dev-auth.js"></script>
   <script src="dev-ide.js"></script>
-  <script>
-    window.nipoAuth.onReady((user, profile) => {
-      const rbxEl = document.getElementById("connRobloxStatus");
-      const ghEl = document.getElementById("connGithubStatus");
-      const emEl = document.getElementById("connEmailStatus");
-      if (rbxEl) {
-        rbxEl.textContent = profile?.roblox_username ? `Linked: @${profile.roblox_username} (${profile.roblox_user_id})` : "Not linked yet";
-        rbxEl.style.color = profile?.roblox_username ? "var(--accent)" : "var(--text-dim)";
-      }
-      if (user) {
-        const providers = (user.identities || []).map(i => i.provider);
-        const ghName = user.user_metadata?.user_name || user.user_metadata?.preferred_username;
-        if (ghEl) {
-          ghEl.textContent = providers.includes("github") ? `Connected as @${ghName || "github"}` : "Not linked";
-          ghEl.style.color = providers.includes("github") ? "var(--accent)" : "var(--text-dim)";
-        }
-        if (emEl) {
-          emEl.textContent = user.email ? `Verified: ${user.email}` : "Not linked";
-          emEl.style.color = user.email ? "var(--accent)" : "var(--text-dim)";
-        }
-      }
-    });
-  </script>
 </body>
 </html>
