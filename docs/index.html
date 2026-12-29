@@ -33,8 +33,9 @@
     .nav-tab:hover:not(.active) { color: var(--text-main); }
 
     .nav-actions { display: flex; align-items: center; gap: 8px; }
-    .nav-connect { background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-dim); padding: 8px 14px; border-radius: 10px; font-weight: 600; font-size: 0.84rem; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: 0.15s; }
-    .nav-connect:hover { border-color: var(--accent); }
+    .nav-pill-btn { background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-dim); padding: 8px 14px; border-radius: 10px; font-weight: 600; font-size: 0.84rem; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: 0.15s; }
+    .nav-pill-btn:hover { border-color: var(--accent); }
+    .nav-pill-btn.linked { border-color: rgba(68, 195, 118, 0.45); color: var(--accent); }
     .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
     .status-dot.online { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
 
@@ -85,12 +86,11 @@
     .addon-meta h4 { font-size: 1rem; margin-bottom: 2px; }
     .addon-meta p { font-size: 0.84rem; color: var(--text-dim); }
     .addon-tag { display: inline-block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--accent); font-weight: 700; margin-top: 4px; }
-    .copy-btn { background: var(--bg-card); border: 1px solid var(--border-dim); color: var(--text-main); width: 38px; height: 38px; border-radius: 10px; font-size: 1.1rem; font-weight: 700; cursor: pointer; flex-shrink: 0; transition: 0.2s; }
-    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .sync-btn { background: var(--bg-card); border: 1px solid var(--border-dim); color: var(--text-main); padding: 8px 13px; border-radius: 10px; font-size: 0.85rem; font-weight: 700; cursor: pointer; flex-shrink: 0; transition: 0.2s; }
+    .sync-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .sync-btn.synced { background: rgba(68, 195, 118, 0.14); border-color: var(--accent); color: var(--accent); }
 
-    /* ===================================================================== */
-    /* REWORKED CONNECTION & HELPER SETUP MODAL */
-    /* ===================================================================== */
+    /* Helper Connection Modal */
     .modal-backdrop { position: fixed; inset: 0; background: rgba(5, 5, 8, 0.78); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 120; }
     .modal-backdrop.open { display: flex; }
     .connect-modal { width: 100%; max-width: 520px; background: var(--bg-surface); border: 1px solid var(--border-dim); border-radius: 20px; padding: 24px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75); display: flex; flex-direction: column; gap: 18px; }
@@ -127,9 +127,12 @@
     </div>
 
     <div class="nav-actions">
-      <button class="nav-connect" onclick="openConnectModal()">
+      <button class="nav-pill-btn" onclick="openConnectModal()">
         <span class="status-dot" id="navHelperDot"></span>
-        <span id="navHelperLabel">Connect Helper</span>
+        <span id="navHelperLabel">Helper</span>
+      </button>
+      <button class="nav-pill-btn" id="navAccountBtn" onclick="window.nipoAuth.openModal(false)">
+        Sign In
       </button>
       <a class="nav-dev" href="dev.html">Developer Studio ↗</a>
     </div>
@@ -183,7 +186,7 @@
       <div class="card">
         <div class="card-icon">🎙</div>
         <h3>Live Voice &amp; .nipoai Add-ons</h3>
-        <p>Speak prompts hands-free with real-time transcription, or install community <code>.nipoai</code> providers, Luau skills, software bridges, and web services.</p>
+        <p>Speak prompts hands-free with real-time transcription, or link your Roblox account to sync community <code>.nipoai</code> add-ons straight to Studio.</p>
       </div>
     </div>
   </section>
@@ -193,7 +196,7 @@
     <div class="store-header">
       <div>
         <h2 style="font-size: 1.9rem; font-weight: 800;">Add-ons</h2>
-        <p style="color: var(--text-dim); font-size: 0.95rem;">Extend Nipo with AI providers, Luau skills, desktop software bridges, and web services.</p>
+        <p style="color: var(--text-dim); font-size: 0.95rem;">Click <strong>+</strong> on any add-on to sync it directly to your linked Roblox Studio plugin.</p>
       </div>
       <input type="text" id="addonSearch" class="search-input" placeholder="Search add-ons..." oninput="renderAddons()" />
     </div>
@@ -209,13 +212,13 @@
     <div id="addonContainer"></div>
   </section>
 
-  <!-- REWORKED CONNECTION & HELPER SETUP MODAL -->
+  <!-- LOCAL HELPER CONNECTION MODAL -->
   <div class="modal-backdrop" id="connectModalBackdrop" onclick="closeConnectModal()">
     <div class="connect-modal" onclick="event.stopPropagation()">
       <div class="modal-top">
         <div>
-          <h3 style="font-size: 1.15rem; font-weight: 800;">Connect Nipo to Roblox Studio</h3>
-          <p style="font-size: 0.8rem; color: var(--text-dim);">Optional local bridge for voice transcription, Canvex &amp; software add-ons.</p>
+          <h3 style="font-size: 1.15rem; font-weight: 800;">NipoHelper Local Bridge</h3>
+          <p style="font-size: 0.8rem; color: var(--text-dim);">Optional desktop companion for voice transcription, Canvex &amp; software add-ons.</p>
         </div>
         <button class="modal-close" onclick="closeConnectModal()">×</button>
       </div>
@@ -265,7 +268,7 @@
         </div>
         <div class="step-row">
           <div class="step-num">3</div>
-          <div>Open <strong>Roblox Studio → Plugins → Nipo</strong> and enable <strong>Allow HTTP Requests</strong> in Game Settings if prompted.</div>
+          <div>Open <strong>Roblox Studio → Plugins → Nipo</strong> and enable <strong>Allow HTTP Requests</strong> in Game Settings.</div>
         </div>
       </div>
     </div>
@@ -275,11 +278,10 @@
     Built by <strong>m-boy25</strong> • Nipo for Roblox Studio • <a href="dev.html" style="color: var(--accent); text-decoration: none;">Developer Studio</a>
   </footer>
 
+  <script src="nipo-auth.js"></script>
   <script>
-    const SUPABASE_URL = "https://" + "gwmkqldgfsrywaelsglz." + "supabase.co";
-    const SUPABASE_KEY = "sb_publishable_GVfOUGQ5n8ziJhVnFGwbMw_HZna1g4U";
-    let sb = null;
     let allAddons = [];
+    let syncedAddonIds = new Set();
     let activeCategory = "all";
 
     function switchSection(sec) {
@@ -296,7 +298,38 @@
       renderAddons();
     }
 
-    // --- CONNECTION MODAL & LIVE LOCALHOST PING ---
+    // --- HEADER ACCOUNT PILL & SYNCED ADD-ONS ---
+    window.nipoAuth.onReady(async (user, profile) => {
+      const btn = document.getElementById("navAccountBtn");
+      if (profile && profile.roblox_username) {
+        btn.textContent = "@" + profile.roblox_username;
+        btn.classList.add("linked");
+        await loadUserSyncedAddons(profile.roblox_user_id);
+      } else if (user) {
+        const name = user.user_metadata?.user_name || user.email || "Account";
+        btn.textContent = name + " • Link Roblox";
+        btn.classList.remove("linked");
+      } else {
+        btn.textContent = "Sign In";
+        btn.classList.remove("linked");
+      }
+      if (allAddons.length === 0) {
+        await loadAddonsFromSupabase();
+      } else {
+        renderAddons();
+      }
+    });
+
+    async function loadUserSyncedAddons(robloxUserId) {
+      if (!robloxUserId || !window.nipoAuth.sb) return;
+      const { data } = await window.nipoAuth.sb
+        .from("user_addons")
+        .select("addon_id")
+        .eq("roblox_user_id", String(robloxUserId));
+      syncedAddonIds = new Set((data || []).map(r => r.addon_id));
+    }
+
+    // --- HELPER CONNECTION MODAL ---
     function detectUserOS() {
       const ua = navigator.userAgent.toLowerCase();
       let key = "win";
@@ -320,7 +353,6 @@
 
     async function pingLocalHelper(manualClick) {
       const navDot = document.getElementById("navHelperDot");
-      const navLbl = document.getElementById("navHelperLabel");
       const modDot = document.getElementById("modalHelperDot");
       const modTitle = document.getElementById("modalConnTitle");
       const modSub = document.getElementById("modalConnSub");
@@ -337,7 +369,6 @@
 
         if (data && data.ok) {
           navDot.classList.add("online");
-          navLbl.textContent = "Helper Connected";
           modDot.classList.add("online");
           banner.classList.add("connected");
           modTitle.textContent = `Connected (${data.os || "Local"} • v${data.version || "2.0"})`;
@@ -347,7 +378,6 @@
       } catch (e) {}
 
       navDot.classList.remove("online");
-      navLbl.textContent = "Connect Helper";
       modDot.classList.remove("online");
       banner.classList.remove("connected");
       modTitle.textContent = "NipoHelper Not Detected (Offline)";
@@ -370,7 +400,7 @@
       const container = document.getElementById("addonContainer");
       container.innerHTML = `<p style="color:var(--text-dim);">Loading published add-ons...</p>`;
 
-      const { data, error } = await sb
+      const { data, error } = await window.nipoAuth.sb
         .from("addons")
         .select("*")
         .eq("visibility", "public")
@@ -410,6 +440,8 @@
       filtered.forEach(item => {
         const initials = (item.name || "NP").slice(0, 2).toUpperCase();
         const imgUrl = resolveIconUrl(item);
+        const isSynced = syncedAddonIds.has(item.id);
+
         const badgeHtml = imgUrl
           ? `<img class="addon-icon-img" src="${imgUrl}" alt="${item.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" /><div class="addon-badge" style="display:none;">${initials}</div>`
           : `<div class="addon-badge">${initials}</div>`;
@@ -425,7 +457,9 @@
               <span class="addon-tag">${item.category} • by @${item.author || "community"}</span>
             </div>
           </div>
-          <button class="copy-btn" title="Copy Add-on ID" onclick="copyAddonId('${item.id}', this)">+</button>
+          <button class="sync-btn ${isSynced ? "synced" : ""}" title="Sync to Roblox Studio" onclick="handleSyncClick('${item.id}', this)">
+            ${isSynced ? "Synced ✓" : "+ Studio"}
+          </button>
         `;
         grid.appendChild(card);
       });
@@ -434,28 +468,20 @@
       container.appendChild(grid);
     }
 
-    function copyAddonId(id, btn) {
-      navigator.clipboard.writeText(id);
-      btn.textContent = "✓";
-      btn.style.color = "var(--accent)";
-      btn.style.borderColor = "var(--accent)";
-      setTimeout(() => {
-        btn.textContent = "+";
-        btn.style.color = "";
-        btn.style.borderColor = "";
-      }, 1400);
+    async function handleSyncClick(addonId, btn) {
+      btn.textContent = "...";
+      const ok = await window.nipoAuth.syncAddonToRoblox(addonId);
+      if (ok) {
+        syncedAddonIds.add(addonId);
+        btn.textContent = "Synced ✓";
+        btn.classList.add("synced");
+      } else {
+        btn.textContent = "+ Studio";
+      }
     }
 
     detectUserOS();
     pingLocalHelper(false);
-
-    const s = document.createElement("script");
-    s.src = "https://" + "cdn.jsdelivr." + "net/npm/@supabase/supabase-js@2";
-    s.onload = function() {
-      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-      loadAddonsFromSupabase();
-    };
-    document.head.appendChild(s);
   </script>
 </body>
 </html>
