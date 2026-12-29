@@ -5,6 +5,7 @@ const GH_API = "https://" + "api." + "github.com";
 const DEV_PROVIDERS = [
   {
     id: "nipo-free",
+    shortName: "Nipo Free",
     name: "Nipo Free (Built-in)",
     badge: "FREE • NO KEY NEEDED",
     desc: "Plug-and-play free tier powered by Nipo's rotated free model pool with a personal per-profile cooldown.",
@@ -16,6 +17,7 @@ const DEV_PROVIDERS = [
   },
   {
     id: "openrouter",
+    shortName: "OpenRouter",
     name: "OpenRouter (Personal Key)",
     badge: "ZERO COOLDOWN",
     desc: "Use your own OpenRouter key (openrouter/free or any slug) for instant, unthrottled builds.",
@@ -33,6 +35,9 @@ let ghUser = null;
 
 let savedProv = localStorage.getItem("nipo_dev_provider");
 let activeProviderId = DEV_PROVIDERS.some(p => p.id === savedProv) ? savedProv : "nipo-free";
+let operatorEffort = localStorage.getItem("nipo_dev_effort") || "Med";
+let autoApproveEdits = (localStorage.getItem("nipo_dev_auto_approve") === "true");
+
 let providerKeys = JSON.parse(localStorage.getItem("nipo_dev_prov_keys") || "{}");
 let customOrModel = localStorage.getItem("nipo_dev_or_model") || "openrouter/free";
 let defaultVis = localStorage.getItem("nipo_dev_default_vis") || "public";
@@ -42,6 +47,8 @@ let userAddonRepos = [];
 let aiMode = "plan";
 let lastPlanText = "";
 let activeFile = "manifest.json";
+let pendingEditsMap = {};
+let pendingCounter = 0;
 
 let files = {
   "manifest.json": "",
@@ -60,13 +67,56 @@ function getActiveProvider() {
   return DEV_PROVIDERS.find(p => p.id === activeProviderId) || DEV_PROVIDERS[0];
 }
 
-function updateIdeProviderBadge() {
-  const tag = document.getElementById("ideActiveProvTag");
-  if (tag) tag.textContent = getActiveProvider().name + " ⚙";
+function syncCauldronPopoverUI() {
+  const prov = getActiveProvider();
+  const trig = document.getElementById("modelTriggerBtn");
+  if (trig) trig.textContent = `${prov.shortName} • ${operatorEffort} ⌄`;
+
+  DEV_PROVIDERS.forEach(p => {
+    const btn = document.getElementById("popProv-" + p.id);
+    if (btn) btn.classList.toggle("active", p.id === activeProviderId);
+  });
+
+  ["Low", "Med", "High"].forEach(lvl => {
+    const btn = document.getElementById("popEff-" + lvl);
+    if (btn) btn.classList.toggle("active", lvl === operatorEffort);
+  });
+
+  const onBtn = document.getElementById("popAuto-on");
+  const offBtn = document.getElementById("popAuto-off");
+  if (onBtn) onBtn.classList.toggle("active", autoApproveEdits);
+  if (offBtn) offBtn.classList.toggle("active", !autoApproveEdits);
+}
+
+function toggleCauldronPopover(e) {
+  e.stopPropagation();
+  syncCauldronPopoverUI();
+  document.getElementById("cauldronPopover").classList.toggle("open");
+}
+
+function setPopProvider(id) {
+  activeProviderId = id;
+  localStorage.setItem("nipo_dev_provider", id);
+  syncCauldronPopoverUI();
+  renderProviderCards();
+}
+
+function setPopEffort(lvl) {
+  operatorEffort = lvl;
+  localStorage.setItem("nipo_dev_effort", lvl);
+  syncCauldronPopoverUI();
+}
+
+function setAutoApprove(val) {
+  autoApproveEdits = val;
+  localStorage.setItem("nipo_dev_auto_approve", String(val));
+  syncCauldronPopoverUI();
 }
 
 function showView(name) {
   document.getElementById("profileDropdown").classList.remove("open");
+  const pop = document.getElementById("cauldronPopover");
+  if (pop) pop.classList.remove("open");
   document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
   document.getElementById("view-" + name).classList.add("active");
 }
@@ -79,6 +129,8 @@ function toggleProfileMenu(e) {
 document.addEventListener("click", () => {
   const menu = document.getElementById("profileDropdown");
   if (menu) menu.classList.remove("open");
+  const pop = document.getElementById("cauldronPopover");
+  if (pop) pop.classList.remove("open");
 });
 
 function openProfileView() {
@@ -140,7 +192,7 @@ function selectDevProvider(id) {
   activeProviderId = id;
   localStorage.setItem("nipo_dev_provider", id);
   renderProviderCards();
-  updateIdeProviderBadge();
+  syncCauldronPopoverUI();
 }
 
 function openSettingsView(initialTab) {
@@ -160,7 +212,7 @@ function saveAccountSettings() {
   localStorage.setItem("nipo_dev_or_model", customOrModel.trim() || "openrouter/free");
   localStorage.setItem("nipo_dev_default_vis", defaultVis);
   localStorage.setItem("nipo_dev_auto_copy", String(autoCopyRepo));
-  updateIdeProviderBadge();
+  syncCauldronPopoverUI();
   showToast("Saved Developer Settings!");
 }
 
@@ -402,7 +454,7 @@ function loadPackageIntoIDE(pkg, repoName) {
   document.getElementById("ideDesc").value = m.description || "";
   document.getElementById("ideTitleDisplay").textContent = m.name || "Untitled Add-on";
   updateVisBadge(m.visibility || defaultVis);
-  updateIdeProviderBadge();
+  syncCauldronPopoverUI();
 
   switchIdeFile("manifest.json");
   showView("ide");
@@ -448,7 +500,7 @@ function switchIdeFile(fname) {
   document.querySelectorAll(".file-row").forEach(r => r.classList.remove("active"));
   document.getElementById("f-" + fname).classList.add("active");
   const ind = document.getElementById("activeFileIndicator");
-  if (ind) ind.textContent = "Editing " + fname;
+  if (ind) ind.textContent = fname;
 }
 
 function syncPropsToManifest() {
@@ -569,10 +621,41 @@ async function publishCurrentProject() {
   }
 }
 
+// =========================================================================
+// CAULDRON OPERATOR: LIVE ACTIVITY TRACE, EDIT CONFIRMATION & PLAN / ACT
+// =========================================================================
 function setAiMode(mode) {
   aiMode = mode;
   document.getElementById("modePlanBtn").classList.toggle("active", mode === "plan");
   document.getElementById("modeActBtn").classList.toggle("active", mode === "act");
+}
+
+function setOpStatus(statusText) {
+  const lbl = document.getElementById("opStatusLabel");
+  if (lbl) lbl.textContent = statusText;
+}
+
+function clearOperatorFeed() {
+  document.getElementById("aiFeed").innerHTML = `
+    <div class="bubble-ai" style="color:var(--text-dim);">
+      Operator ready. Every fetch, plan, and file edit is tracked live.
+    </div>`;
+  setOpStatus("Idle");
+}
+
+function pushTrace(feed, text) {
+  const pill = document.createElement("div");
+  pill.className = "trace-pill";
+  pill.innerHTML = `<span class="trace-dot"></span><span>${text}</span>`;
+  feed.appendChild(pill);
+  feed.scrollTop = feed.scrollHeight;
+  return pill;
+}
+
+function completeTrace(pill, doneText) {
+  if (!pill) return;
+  pill.classList.add("done");
+  if (doneText) pill.querySelector("span:last-child").textContent = doneText;
 }
 
 function cleanAiText(raw) {
@@ -593,7 +676,39 @@ function extractFirstJson(raw) {
   return JSON.parse(cleaned.slice(start, end + 1));
 }
 
+function applyStagedEdit(editId) {
+  const gen = pendingEditsMap[editId];
+  if (!gen) return;
+  loadPackageIntoIDE({
+    manifest: gen.manifest,
+    scripts: { "plugin.luau": gen.plugin_luau || "", "helper.py": gen.helper_py || "" }
+  }, document.getElementById("ideRepoName").value);
+
+  const box = document.getElementById("confirm-" + editId);
+  if (box) {
+    box.innerHTML = `<div class="confirm-title"><span>✔ Applied Edits to Package</span><span>Done</span></div>`;
+  }
+  delete pendingEditsMap[editId];
+  setOpStatus("Idle");
+}
+
+function rejectStagedEdit(editId) {
+  const box = document.getElementById("confirm-" + editId);
+  if (box) {
+    box.style.borderColor = "var(--border-dim)";
+    box.innerHTML = `<div class="confirm-title" style="color:var(--text-dim);"><span>✕ Rejected File Edits</span></div>`;
+  }
+  delete pendingEditsMap[editId];
+  setOpStatus("Idle");
+}
+
 async function callDevProvider(prov, key, payload) {
+  const tempByEffort = { Low: 0.15, Med: 0.3, High: 0.55 };
+  const finalPayload = {
+    ...payload,
+    temperature: tempByEffort[operatorEffort] ?? 0.3
+  };
+
   if (prov.isBuiltIn) {
     const pid = ghUser ? ("github:@" + ghUser.login) : "guest:web";
     const pname = ghUser ? ("@" + ghUser.login) : "Web Guest";
@@ -604,7 +719,7 @@ async function callDevProvider(prov, key, payload) {
         mode: "free",
         profileId: pid,
         displayName: pname,
-        body: payload
+        body: finalPayload
       })
     });
   }
@@ -615,7 +730,7 @@ async function callDevProvider(prov, key, payload) {
     method: "POST",
     headers: headers,
     body: JSON.stringify({
-      ...payload,
+      ...finalPayload,
       model: customOrModel || prov.model
     })
   });
@@ -643,42 +758,81 @@ async function runIdeAi(overridePrompt) {
   const schemaContext = `Nipo .nipoai add-ons have 3 files: 1) manifest.json with fields {manifest_version: 1, id, name, category ("provider"|"skill"|"software"|"service"), visibility ("public"|"private"), author, version, description, icon_id, requires_helper, config: {endpoint, model, needs_key, system_prompt_addon}}, 2) plugin.luau (Roblox Studio Lua hooks), 3) helper.py (optional local Python bridge for NipoHelper.exe).`;
 
   if (aiMode === "plan") {
+    setOpStatus("Planning...");
+    const trace = pushTrace(feed, `Fetching ${prov.shortName} (${operatorEffort} effort) • Planning...`);
+
     const sys = `You are Nipo's concise Add-on Architect. ${schemaContext} Reply in 3 short, plain-text sentences explaining what you will configure in manifest.json, plugin.luau, and helper.py. Do NOT write code blocks, JSON, hashtags, or bold asterisks.`;
     try {
       const res = await callDevProvider(prov, key, {
         model: prov.model,
-        messages: [{ role: "system", content: sys }, { role: "user", content: userText }],
-        temperature: 0.3
+        messages: [{ role: "system", content: sys }, { role: "user", content: userText }]
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+
+      completeTrace(trace, `Planned architecture via ${prov.shortName}`);
+      setOpStatus("Idle");
+
       lastPlanText = cleanAiText(data.choices[0].message.content);
       const div = document.createElement("div");
       div.className = "bubble-ai";
-      div.innerHTML = `${lastPlanText}<div style="margin-top:10px;"><button class="btn btn-primary" style="padding:6px 12px; font-size:0.78rem; border-radius:999px;" onclick="executeLastPlan()">Build Add-on →</button></div>`;
+      div.innerHTML = `${lastPlanText}<div style="margin-top:10px;"><button class="btn btn-primary" style="padding:5px 12px; font-size:0.76rem; border-radius:8px;" onclick="executeLastPlan()">Build Add-on →</button></div>`;
       feed.appendChild(div);
       feed.scrollTop = feed.scrollHeight;
     } catch (e) {
+      completeTrace(trace, `Failed (${e.message})`);
+      setOpStatus("Error");
       feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">${e.message}</div>`;
     }
   } else {
+    setOpStatus("Generating Edits...");
+    const trace = pushTrace(feed, `Fetching ${prov.shortName} • Generating file edits...`);
+
     const sys = `You are Nipo Add-on Builder in ACT mode. ${schemaContext} Return ONLY a single valid JSON object with keys: "manifest" (object), "plugin_luau" (string), and "helper_py" (string).`;
     try {
       const res = await callDevProvider(prov, key, {
         model: prov.model,
-        messages: [{ role: "system", content: sys }, { role: "user", content: userText }],
-        temperature: 0.2
+        messages: [{ role: "system", content: sys }, { role: "user", content: userText }]
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+
       const gen = extractFirstJson(data.choices[0].message.content);
-      loadPackageIntoIDE({
-        manifest: gen.manifest,
-        scripts: { "plugin.luau": gen.plugin_luau || "", "helper.py": gen.helper_py || "" }
-      }, "");
-      feed.innerHTML += `<div class="bubble-ai bubble-ai-dim">✔ built ${gen.manifest?.name || "add-on"} across manifest.json, plugin.luau &amp; helper.py!</div>`;
+      const editId = "edit_" + (++pendingCounter);
+      pendingEditsMap[editId] = gen;
+
+      if (autoApproveEdits) {
+        completeTrace(trace, `Edited manifest.json, plugin.luau, helper.py`);
+        applyStagedEdit(editId);
+        feed.innerHTML += `<div class="bubble-ai" style="color:var(--text-dim);">✔ Auto-applied changes to ${gen.manifest?.name || "add-on"}.</div>`;
+      } else {
+        completeTrace(trace, `Staged edits for confirmation`);
+        setOpStatus("Awaiting Approval");
+
+        const card = document.createElement("div");
+        card.className = "confirm-card";
+        card.id = "confirm-" + editId;
+        card.innerHTML = `
+          <div class="confirm-title">
+            <span>✎ Confirm File Edits</span>
+            <span>${gen.manifest?.name || "Add-on"}</span>
+          </div>
+          <div class="confirm-files">
+            • manifest.json (${gen.manifest?.category || "provider"})<br>
+            • plugin.luau (${(gen.plugin_luau || "").split("\n").length} lines)<br>
+            • helper.py (${(gen.helper_py || "").split("\n").length} lines)
+          </div>
+          <div class="confirm-btns">
+            <button class="btn" style="padding:5px 10px; font-size:0.75rem;" onclick="rejectStagedEdit('${editId}')">Reject</button>
+            <button class="btn btn-primary" style="padding:5px 11px; font-size:0.75rem;" onclick="applyStagedEdit('${editId}')">Approve &amp; Apply</button>
+          </div>
+        `;
+        feed.appendChild(card);
+      }
       feed.scrollTop = feed.scrollHeight;
     } catch (e) {
+      completeTrace(trace, `Failed (${e.message})`);
+      setOpStatus("Error");
       feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">${e.message}</div>`;
     }
   }
@@ -689,7 +843,7 @@ function executeLastPlan() {
   runIdeAi("Implement this exact architecture plan:\n" + lastPlanText);
 }
 
-updateIdeProviderBadge();
+syncCauldronPopoverUI();
 window.loadSupabase(function() {
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   initAuthSession();
