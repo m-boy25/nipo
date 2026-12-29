@@ -3,6 +3,7 @@ let ghUser = null;
 let defaultVis = localStorage.getItem("nipo_dev_default_vis") || "public";
 let autoCopyRepo = (localStorage.getItem("nipo_dev_auto_copy") !== "false");
 let userAddonRows = [];
+let managedIndex = -1;
 
 function showToast(msg) {
   const t = document.getElementById("toast");
@@ -121,7 +122,7 @@ async function applyDevAuthState(user, profile) {
 async function refreshMyAddons() {
   if (!ghUser || !sb) return;
   const container = document.getElementById("dashboardContent");
-  container.innerHTML = `<p style="color:var(--text-dim);">Loading your add-ons...</p>`;
+  container.innerHTML = `<p style="color:var(--text-dim);">Loading your creations...</p>`;
 
   const { data, error } = await sb
     .from("addons")
@@ -130,11 +131,20 @@ async function refreshMyAddons() {
     .order("updated_at", { ascending: false });
 
   if (error) {
-    container.innerHTML = `<p style="color:var(--danger);">Error loading add-ons: ${error.message}</p>`;
+    container.innerHTML = `<p style="color:var(--danger);">Error loading creations: ${error.message}</p>`;
     return;
   }
   userAddonRows = data || [];
   renderDashboard();
+}
+
+function getRowThumb(row) {
+  if (row.icon_data && row.icon_data.startsWith("data:image")) return row.icon_data;
+  const numMatch = String(row.icon_id || "").match(/(\d{5,})/);
+  if (numMatch) {
+    return "https://" + "www.roblox." + "com/asset-thumbnail/image?assetId=" + numMatch[1] + "&width=150&height=150&format=png";
+  }
+  return "nipo_light.png";
 }
 
 function renderDashboard() {
@@ -142,8 +152,8 @@ function renderDashboard() {
   if (userAddonRows.length === 0) {
     container.innerHTML = `
       <div class="card" style="text-align:center; padding:48px 24px;">
-        <h3 style="margin-bottom:8px;">No .nipoai add-ons published yet</h3>
-        <p style="margin-bottom:20px;">Create your first add-on package in the IDE and publish it directly to Nipo Store.</p>
+        <h3 style="margin-bottom:8px;">No .nipoai add-ons created yet</h3>
+        <p style="margin-bottom:20px;">Create your first add-on package in the IDE and manage it in your Creator Dashboard.</p>
         <button class="btn btn-primary" onclick="createNewAddonInIDE()">+ Create First Add-on</button>
       </div>`;
     return;
@@ -154,21 +164,27 @@ function renderDashboard() {
   userAddonRows.forEach((row, idx) => {
     const vis = row.visibility || "public";
     const isPub = (vis === "public");
+    const thumb = getRowThumb(row);
     const item = document.createElement("div");
     item.className = "addon-item";
+    item.onclick = () => openCreatorDashboard(idx);
     item.innerHTML = `
       <div>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <strong style="font-size:1.05rem;">${row.name}</strong>
-          <span class="vis-badge ${isPub ? "vis-public" : "vis-private"}">${vis}</span>
+        <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
+          <img src="${thumb}" alt="Icon" style="width:44px; height:44px; border-radius:10px; object-fit:cover; background:var(--bg-input);" />
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <strong style="font-size:1rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${row.name}</strong>
+              <span class="vis-badge ${isPub ? "vis-public" : "vis-private"}">${vis}</span>
+            </div>
+            <span style="font-size:0.74rem; color:var(--accent); font-weight:700; text-transform:uppercase;">${row.category || "addon"}</span>
+          </div>
         </div>
-        <p style="color:var(--text-dim); font-size:0.86rem; margin-bottom:6px;">${row.description || "No description"}</p>
-        <span style="font-size:0.75rem; color:var(--accent); font-weight:700; text-transform:uppercase;">${row.category || "addon"} • ${row.id}</span>
+        <p style="color:var(--text-dim); font-size:0.84rem;">${row.description || "No description"}</p>
       </div>
       <div class="item-actions">
-        <button class="btn btn-primary" onclick="openRowInIDE(${idx})">Edit in IDE</button>
-        <button class="btn" onclick="toggleAddonVisibility(${idx})">${isPub ? "Unpublish (Private)" : "Publish (Public)"}</button>
-        <button class="btn btn-danger" onclick="deleteAddonRow(${idx})">Delete</button>
+        <button class="btn btn-primary" onclick="event.stopPropagation(); openCreatorDashboard(${idx})">Manage</button>
+        <button class="btn" onclick="event.stopPropagation(); openRowInIDE(${idx})">Edit in IDE</button>
       </div>`;
     grid.appendChild(item);
   });
@@ -176,22 +192,249 @@ function renderDashboard() {
   container.appendChild(grid);
 }
 
-async function toggleAddonVisibility(idx) {
+// =========================================================================
+// ROBLOX-STYLE CREATOR DASHBOARD CONTROLLER (#view-manage)
+// =========================================================================
+async function openCreatorDashboard(idx) {
+  managedIndex = idx;
   const row = userAddonRows[idx];
-  const nextVis = (row.visibility === "private") ? "public" : "private";
-  const pkg = row.package_json || { format: "nipoai-package", manifest: { id: row.id, name: row.name } };
-  if (pkg.manifest) pkg.manifest.visibility = nextVis;
+  if (!row) return;
 
-  const { error } = await sb
-    .from("addons")
-    .update({ visibility: nextVis, package_json: pkg, updated_at: new Date().toISOString() })
-    .eq("id", row.id);
+  const pkg = row.package_json || {};
+  const m = pkg.manifest || {};
+  const cfg = m.config || {};
+  const thumb = getRowThumb(row);
+  const visLabel = (row.visibility === "private") ? "Private" : "Public";
+  const updatedDate = row.updated_at ? new Date(row.updated_at).toLocaleString() : "Just now";
+
+  document.getElementById("mgrSideIcon").src = thumb;
+  document.getElementById("mgrSideTitle").textContent = row.name;
+  document.getElementById("mgrCrumbName").textContent = row.name;
+
+  document.getElementById("mgrHeroIcon").src = thumb;
+  document.getElementById("mgrHeroTitle").textContent = row.name;
+  document.getElementById("mgrHeroAccess").textContent = visLabel;
+  document.getElementById("mgrHeroCat").textContent = row.category || "addon";
+  document.getElementById("mgrHeroId").textContent = row.id;
+  document.getElementById("mgrHeroUpdated").textContent = updatedDate;
+  document.getElementById("mgrHeroVer").textContent = m.version || "1.0.0";
+  document.getElementById("mgrMetricVis").textContent = visLabel;
+  document.getElementById("mgrMetricVis").style.color = (visLabel === "Public") ? "var(--accent)" : "var(--warn)";
+
+  document.getElementById("mgrEditName").value = row.name || "";
+  document.getElementById("mgrEditDesc").value = row.description || "";
+  document.getElementById("mgrEditCat").value = row.category || "provider";
+  document.getElementById("mgrEditIconId").value = row.icon_id || "";
+  document.getElementById("mgrEditVis").value = row.visibility || "public";
+
+  const prompts = Array.isArray(cfg.example_prompts) ? cfg.example_prompts : [];
+  document.getElementById("mgrPrompt1").value = prompts[0] || "";
+  document.getElementById("mgrPrompt2").value = prompts[1] || "";
+  document.getElementById("mgrPrompt3").value = prompts[2] || "";
+
+  const cfgHost = document.getElementById("mgrConfigFields");
+  cfgHost.innerHTML = "";
+  const flatEntries = [];
+  function walkCfg(obj, prefix) {
+    if (!obj || typeof obj !== "object") return;
+    Object.entries(obj).forEach(([k, v]) => {
+      if (k === "example_prompts") return;
+      const p = prefix ? `${prefix}.${k}` : k;
+      if (v !== null && typeof v === "object" && !Array.isArray(v)) {
+        walkCfg(v, p);
+      } else if (!Array.isArray(v)) {
+        flatEntries.push({ path: p, value: v });
+      }
+    });
+  }
+  walkCfg(cfg, "");
+
+  if (flatEntries.length === 0) {
+    cfgHost.innerHTML = `<p style="color:var(--text-dim); font-size:0.84rem; margin-bottom:10px;">No config keys defined yet. Open in IDE to add custom provider endpoints or variables.</p>`;
+  } else {
+    flatEntries.forEach(entry => {
+      const f = document.createElement("div");
+      f.className = "field";
+      f.innerHTML = `<label>${entry.path}</label><input class="input mgr-cfg-inp" data-path="${entry.path}" data-type="${typeof entry.value}" type="text" />`;
+      f.querySelector("input").value = String(entry.value ?? "");
+      cfgHost.appendChild(f);
+    });
+  }
+
+  switchCreatorTab("overview");
+  showView("manage");
+
+  if (sb) {
+    const { count } = await sb
+      .from("user_addons")
+      .select("*", { count: "exact", head: true })
+      .eq("addon_id", row.id);
+    const totalSyncs = count || 0;
+    document.getElementById("mgrHeroSyncs").textContent = String(totalSyncs);
+    document.getElementById("mgrMetricSyncs").textContent = String(totalSyncs);
+  }
+}
+
+function switchCreatorTab(tabName) {
+  const labels = {
+    overview: "Overview",
+    basic: "Basic Info",
+    access: "Access & Visibility",
+    config: "Config & Endpoints",
+    prompts: "Example Prompts"
+  };
+  document.querySelectorAll(".c-nav-btn").forEach(b => b.classList.remove("active"));
+  document.querySelectorAll(".c-tab-pane").forEach(p => p.classList.remove("active"));
+  const nav = document.getElementById("cnav-" + tabName);
+  const pane = document.getElementById("ctab-" + tabName);
+  if (nav) nav.classList.add("active");
+  if (pane) pane.classList.add("active");
+  document.getElementById("mgrCrumbTab").textContent = labels[tabName] || "Overview";
+}
+
+function editManagedInIDE() {
+  if (managedIndex >= 0) openRowInIDE(managedIndex);
+}
+
+function copyManagedShareLink() {
+  const row = userAddonRows[managedIndex];
+  if (!row) return;
+  const shareUrl = window.location.origin + window.location.pathname.replace("dev.html", "index.html");
+  navigator.clipboard.writeText(shareUrl);
+  showToast("Copied Store link for " + row.name + "!");
+}
+
+function exportManagedNipoai() {
+  const row = userAddonRows[managedIndex];
+  if (!row) return;
+  const bundle = row.package_json || { format: "nipoai-package", manifest: { id: row.id, name: row.name } };
+  const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = row.id + ".nipoai";
+  a.click();
+  showToast("Exported " + row.id + ".nipoai!");
+}
+
+async function saveManagedBasicInfo() {
+  const row = userAddonRows[managedIndex];
+  if (!row || !sb) return;
+  const nextName = document.getElementById("mgrEditName").value.trim() || row.name;
+  const nextDesc = document.getElementById("mgrEditDesc").value.trim();
+  const nextCat = document.getElementById("mgrEditCat").value;
+  const nextIcon = document.getElementById("mgrEditIconId").value.trim();
+
+  const pkg = row.package_json || { format: "nipoai-package", manifest: {} };
+  pkg.manifest = { ...(pkg.manifest || {}), name: nextName, description: nextDesc, category: nextCat, icon_id: nextIcon };
+
+  const { error } = await sb.from("addons").update({
+    name: nextName,
+    description: nextDesc,
+    category: nextCat,
+    icon_id: nextIcon,
+    package_json: pkg,
+    updated_at: new Date().toISOString()
+  }).eq("id", row.id);
 
   if (!error) {
-    showToast(`Add-on is now ${nextVis.toUpperCase()}!`);
+    showToast("Saved Basic Info!");
     await refreshMyAddons();
+    openCreatorDashboard(managedIndex);
+  } else {
+    showToast("Save error: " + error.message);
+  }
+}
+
+async function saveManagedAccess() {
+  const row = userAddonRows[managedIndex];
+  if (!row || !sb) return;
+  const nextVis = document.getElementById("mgrEditVis").value;
+  const pkg = row.package_json || { format: "nipoai-package", manifest: {} };
+  if (pkg.manifest) pkg.manifest.visibility = nextVis;
+
+  const { error } = await sb.from("addons").update({
+    visibility: nextVis,
+    package_json: pkg,
+    updated_at: new Date().toISOString()
+  }).eq("id", row.id);
+
+  if (!error) {
+    showToast("Visibility set to " + nextVis.toUpperCase() + "!");
+    await refreshMyAddons();
+    openCreatorDashboard(managedIndex);
   } else {
     showToast("Update failed: " + error.message);
+  }
+}
+
+async function saveManagedConfig() {
+  const row = userAddonRows[managedIndex];
+  if (!row || !sb) return;
+  const pkg = row.package_json || { format: "nipoai-package", manifest: { config: {} } };
+  pkg.manifest = pkg.manifest || {};
+  pkg.manifest.config = pkg.manifest.config || {};
+
+  document.querySelectorAll(".mgr-cfg-inp").forEach(inp => {
+    const parts = inp.dataset.path.split(".");
+    const origType = inp.dataset.type;
+    let parsed = inp.value;
+    if (origType === "number") parsed = parseFloat(inp.value) || 0;
+    else if (origType === "boolean") parsed = (inp.value.toLowerCase() === "true");
+
+    let cur = pkg.manifest.config;
+    for (let i = 0; i < parts.length - 1; i++) {
+      cur[parts[i]] = cur[parts[i]] || {};
+      cur = cur[parts[i]];
+    }
+    cur[parts[parts.length - 1]] = parsed;
+  });
+
+  const { error } = await sb.from("addons").update({
+    package_json: pkg,
+    updated_at: new Date().toISOString()
+  }).eq("id", row.id);
+
+  if (!error) {
+    showToast("Saved Config & Endpoints!");
+    await refreshMyAddons();
+    openCreatorDashboard(managedIndex);
+  } else {
+    showToast("Save failed: " + error.message);
+  }
+}
+
+async function saveManagedPrompts() {
+  const row = userAddonRows[managedIndex];
+  if (!row || !sb) return;
+  const prompts = [
+    document.getElementById("mgrPrompt1").value.trim(),
+    document.getElementById("mgrPrompt2").value.trim(),
+    document.getElementById("mgrPrompt3").value.trim()
+  ].filter(Boolean);
+
+  const pkg = row.package_json || { format: "nipoai-package", manifest: { config: {} } };
+  pkg.manifest = pkg.manifest || {};
+  pkg.manifest.config = pkg.manifest.config || {};
+  pkg.manifest.config.example_prompts = prompts;
+
+  const { error } = await sb.from("addons").update({
+    package_json: pkg,
+    updated_at: new Date().toISOString()
+  }).eq("id", row.id);
+
+  if (!error) {
+    showToast("Saved Storefront Example Prompts!");
+    await refreshMyAddons();
+    openCreatorDashboard(managedIndex);
+  } else {
+    showToast("Save failed: " + error.message);
+  }
+}
+
+async function deleteManagedAddon() {
+  if (managedIndex >= 0) {
+    await deleteAddonRow(managedIndex);
+    showView("dashboard");
   }
 }
 
