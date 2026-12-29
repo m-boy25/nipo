@@ -31,9 +31,8 @@ function openProfileView() {
   if (ghUser) {
     document.getElementById("profAvatar").src = ghUser.avatar_url;
     document.getElementById("profName").textContent = "@" + ghUser.login;
-    document.getElementById("profEmail").textContent = ghUser.email || "GitHub OAuth Verified Developer";
+    document.getElementById("profEmail").textContent = ghUser.email || "Nipo Verified Developer";
     document.getElementById("profAddonCount").textContent = String(userAddonRows.length);
-    document.getElementById("profGhLink").href = "https://" + "github." + "com/" + ghUser.login;
   }
   showView("profile");
 }
@@ -60,17 +59,9 @@ function saveAccountSettings() {
   showToast("Saved Developer Settings!");
 }
 
-async function signInWithGitHub() {
-  if (!sb) return showToast("Loading auth service...");
-  const { error } = await sb.auth.signInWithOAuth({
-    provider: "github",
-    options: { redirectTo: window.location.origin + "/dev.html" }
-  });
-  if (error) showToast("OAuth Error: " + error.message);
-}
-
 async function signOutUser() {
   if (sb) await sb.auth.signOut();
+  localStorage.removeItem("nipo_linked_roblox");
   ghUser = null;
   document.getElementById("navGuest").style.display = "flex";
   document.getElementById("navAuthed").style.display = "none";
@@ -93,14 +84,25 @@ async function deleteDeveloperAccount() {
 
 async function initAuthSession() {
   const { data: { session } } = await sb.auth.getSession();
-  if (!session) return;
+  const localRbx = JSON.parse(localStorage.getItem("nipo_linked_roblox") || "null");
 
-  const meta = session.user.user_metadata || {};
-  ghUser = {
-    login: meta.user_name || meta.preferred_username || "developer",
-    email: session.user.email || "",
-    avatar_url: meta.avatar_url || "nipo_light.png"
-  };
+  if (!session && !localRbx?.roblox_username) return;
+
+  if (session) {
+    const meta = session.user.user_metadata || {};
+    const fallbackName = (session.user.email || "developer").split("@")[0];
+    ghUser = {
+      login: meta.user_name || meta.preferred_username || localRbx?.roblox_username || fallbackName,
+      email: session.user.email || "",
+      avatar_url: meta.avatar_url || "nipo_light.png"
+    };
+  } else if (localRbx?.roblox_username) {
+    ghUser = {
+      login: localRbx.roblox_username,
+      email: "Roblox Studio Linked Account",
+      avatar_url: "nipo_light.png"
+    };
+  }
 
   document.getElementById("navGuest").style.display = "none";
   document.getElementById("navAuthed").style.display = "flex";
@@ -204,4 +206,7 @@ async function deleteAddonRow(idx) {
 window.loadSupabase(function() {
   sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
   initAuthSession();
+  if (window.nipoAuth) {
+    window.nipoAuth.onReady(() => initAuthSession());
+  }
 });
