@@ -1,85 +1,67 @@
-const NIPO_SKILL_MD = `# Nipo .nipoai Add-on SDK Specification
+const NIPO_SKILL_MD = `# Nipo .nipoai Add-on Specification (SKILL.md)
 
-You are building an add-on package for Nipo (a non-blocking Roblox Studio AI co-builder).
-A compiled .nipoai file is a JSON bundle with this exact schema:
+You are building a compiled \`.nipoai\` add-on package for Nipo (Roblox Studio AI Co-Builder).
+A \`.nipoai\` file is a single JSON bundle with \`"format": "nipoai-package"\` containing:
+- \`manifest\`: \`{ id, name, category ("provider"|"skill"|"software"|"service"), version, author, visibility ("public"|"private"), icon_id, icon_data, description, config }\`
+- \`files\`: \`{ "plugin.luau": "-- Luau hook", "helper.py": "# Desktop bridge" }\`
 
+## Provider Config Example (with Rate Limit Plan Link)
+\`\`\`json
 {
   "format": "nipoai-package",
   "manifest": {
-    "manifest_version": 1,
-    "id": "kebab-case-id",
-    "name": "Display Name",
-    "category": "provider | skill | software | service",
-    "visibility": "public",
-    "author": "github-username",
+    "id": "my-custom-provider",
+    "name": "My Custom Provider",
+    "category": "provider",
     "version": "1.0.0",
-    "description": "Short summary of what this add-on does.",
+    "author": "creator",
+    "visibility": "public",
     "icon_id": "rbxassetid://6034287594",
-    "requires_helper": false,
+    "description": "Custom OpenAI-compatible endpoint with rate-limit upgrade link.",
     "config": {
       "endpoint": "https://example.com",
-      "model": "model-slug",
+      "model": "gpt-4o-mini",
       "needs_key": true,
-      "system_prompt_addon": "Optional extra instructions injected into Nipo"
+      "temperature": 0.4,
+      "rate_limit_url": "https://example.com",
+      "rate_limit_label": "Upgrade Plan ↗"
     }
   },
-  "scripts": {
-    "plugin.luau": "-- Runs inside Roblox Studio\\nlocal Addon = {}\\nfunction Addon.onPrompt(prompt) return prompt end\\nreturn Addon",
-    "helper.py": "# Optional Python bridge for NipoHelper.exe\\ndef run_addon_task(payload):\\n    return {'ok': True}"
+  "files": {
+    "plugin.luau": "-- Optional Studio hook",
+    "helper.py": "def run_addon_task(payload):\\n    return {'ok': True}"
   }
-}`;
+}
+\`\`\``;
 
+let currentAddonId = "";
+let currentIconData = "";
 let activeFile = "manifest.json";
 let draggedPanel = null;
-let currentIconData = "";
-let files = { "manifest.json": "", "plugin.luau": "", "helper.py": "" };
+let files = {
+  "manifest.json": "",
+  "plugin.luau": "",
+  "helper.py": ""
+};
 
-function resolveAddonIconSrc(iconData, iconId) {
-  if (iconData && iconData.startsWith("data:image")) return iconData;
-  const numMatch = String(iconId || "").match(/(\d{5,})/);
-  if (numMatch) {
-    return "https://" + "www.roblox." + "com/asset-thumbnail/image?assetId=" + numMatch[1] + "&width=150&height=150&format=png";
+document.addEventListener("DOMContentLoaded", () => {
+  const preview = document.getElementById("skillDocPreview");
+  if (preview) preview.textContent = NIPO_SKILL_MD;
+
+  const editor = document.getElementById("codeEditor");
+  if (editor) {
+    editor.addEventListener("input", () => {
+      files[activeFile] = editor.value;
+      renderDynamicProperties();
+    });
   }
-  return "nipo_light.png";
-}
-
-function updateIdeIconPreview() {
-  const prev = document.getElementById("ideIconPreview");
-  const iconIdVal = document.getElementById("ideIconId")?.value || "";
-  if (prev) prev.src = resolveAddonIconSrc(currentIconData, iconIdVal);
-}
-
-function handleIconUpload(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  const img = new Image();
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 128;
-      canvas.height = 128;
-      canvas.getContext("2d").drawImage(img, 0, 0, 128, 128);
-      currentIconData = canvas.toDataURL("image/png");
-      updateIdeIconPreview();
-      showToast("Custom icon ready! Click Publish to save.");
-    };
-    img.src = ev.target.result;
-  };
-  reader.readAsDataURL(file);
-}
+  initModularPanels();
+});
 
 function toggleAddPanelMenu(e) {
   e.stopPropagation();
   document.getElementById("addPanelMenu").classList.toggle("open");
 }
-
-document.addEventListener("click", () => {
-  const menu = document.getElementById("profileDropdown");
-  if (menu) menu.classList.remove("open");
-  const addMenu = document.getElementById("addPanelMenu");
-  if (addMenu) addMenu.classList.remove("open");
-});
 
 function closeModularPanel(panelId) {
   const el = document.getElementById(panelId);
@@ -88,17 +70,23 @@ function closeModularPanel(panelId) {
 
 function openModularPanel(panelId) {
   const el = document.getElementById(panelId);
-  if (el) el.classList.remove("hidden-panel");
+  if (el) {
+    el.classList.remove("hidden-panel");
+    document.getElementById("cauldronBoard").appendChild(el);
+  }
   document.getElementById("addPanelMenu").classList.remove("open");
 }
 
-function initDraggablePanels() {
+function initModularPanels() {
   const board = document.getElementById("cauldronBoard");
   if (!board) return;
 
   board.querySelectorAll(".cauldron-panel").forEach(panel => {
     panel.addEventListener("dragstart", (e) => {
-      if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return e.preventDefault();
+      if (document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) {
+        e.preventDefault();
+        return;
+      }
       draggedPanel = panel;
       panel.style.opacity = "0.55";
     });
@@ -127,185 +115,447 @@ function initDraggablePanels() {
   });
 }
 
+document.addEventListener("click", () => {
+  const pd = document.getElementById("profileDropdown");
+  const am = document.getElementById("addPanelMenu");
+  if (pd) pd.classList.remove("open");
+  if (am) am.classList.remove("open");
+});
+
 function copyNipoSkillPrompt() {
   navigator.clipboard.writeText(NIPO_SKILL_MD);
-  showToast("Copied SKILL.md prompt for Claude / ChatGPT!");
+  showToast("Copied SKILL.md! Paste it into Claude Code, ChatGPT, or Cursor.");
 }
 
-function loadPackageIntoIDE(pkg, optionalUrl, savedIconData) {
-  const m = pkg.manifest || {};
-  currentIconData = savedIconData || "";
-  files["manifest.json"] = JSON.stringify(m, null, 2);
-  files["plugin.luau"] = pkg.scripts?.["plugin.luau"] || "";
-  files["helper.py"] = pkg.scripts?.["helper.py"] || "";
-
-  document.getElementById("ideIconId").value = m.icon_id || "";
-  document.getElementById("ideName").value = m.name || "Untitled Add-on";
-  document.getElementById("ideRepoName").value = optionalUrl || "";
-  document.getElementById("ideCat").value = m.category || "provider";
-  document.getElementById("ideVis").value = m.visibility || defaultVis;
-  document.getElementById("ideDesc").value = m.description || "";
-  document.getElementById("ideTitleDisplay").textContent = m.name || "Untitled Add-on";
-  updateVisBadge(m.visibility || defaultVis);
-  updateIdeIconPreview();
-
-  switchIdeFile("manifest.json");
-  showView("ide");
+function slugify(str) {
+  return String(str || "custom-addon").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "custom-addon";
 }
 
-function updateVisBadge(vis) {
-  const b = document.getElementById("ideVisBadge");
-  b.textContent = vis;
-  b.className = "vis-badge " + (vis === "private" ? "vis-private" : "vis-public");
+function updateIconPreview(src) {
+  const img = document.getElementById("ideIconPreview");
+  if (img) img.src = src || "nipo_light.png";
+}
+
+function handleIconUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    currentIconData = ev.target.result;
+    updateIconPreview(currentIconData);
+    syncPropsToManifest();
+    renderDynamicProperties();
+    showToast("Add-on icon loaded!");
+  };
+  reader.readAsDataURL(file);
+}
+
+// =========================================================================
+// CAULDRON-STYLE DYNAMIC INSPECTOR (Auto-Controls for Variables & Images)
+// =========================================================================
+function getDynamicHost() {
+  const propsBody = document.querySelector("#panel-props .cauldron-panel-body");
+  if (!propsBody) return null;
+  let host = document.getElementById("dynamicPropsHost");
+  if (!host) {
+    host = document.createElement("div");
+    host.id = "dynamicPropsHost";
+    host.style.marginTop = "8px";
+    host.style.paddingTop = "12px";
+    host.style.borderTop = "1px solid var(--border-dim)";
+    propsBody.appendChild(host);
+  }
+  return host;
+}
+
+function renderDynamicProperties() {
+  const host = getDynamicHost();
+  if (!host) return;
+  host.innerHTML = "";
+
+  const header = document.createElement("div");
+  header.className = "pane-label";
+  header.style.marginBottom = "10px";
+  header.textContent = "Detected Variables & Assets";
+  host.appendChild(header);
+
+  let foundCount = 0;
+
+  // 1. Inspect manifest.json -> config keys
+  try {
+    const manifestObj = JSON.parse(files["manifest.json"] || "{}");
+    const cfg = manifestObj.config;
+    if (cfg && typeof cfg === "object") {
+      Object.entries(cfg).forEach(([key, val]) => {
+        foundCount++;
+        appendControlRow(host, key, val, "config", (newVal) => {
+          try {
+            const latest = JSON.parse(files["manifest.json"]);
+            latest.config[key] = newVal;
+            files["manifest.json"] = JSON.stringify(latest, null, 2);
+            if (activeFile === "manifest.json") {
+              document.getElementById("codeEditor").value = files["manifest.json"];
+            }
+          } catch (e) {}
+        });
+      });
+    }
+  } catch (e) {}
+
+  // 2. Scan plugin.luau & helper.py for top-level editable variables (NUMBER, BOOLEAN, STRING, IMAGE)
+  ["plugin.luau", "helper.py"].forEach(fname => {
+    const src = files[fname] || "";
+    const lines = src.split("\n");
+    lines.forEach((line, idx) => {
+      const m = line.match(/^\s*(?:local\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+?)\s*$/);
+      if (!m) return;
+      const varName = m[1];
+      const rawExpr = m[2].replace(/--.*$/, "").replace(/#.*$/, "").trim();
+
+      let parsedVal = null;
+      if (/^-?\d+(\.\d+)?$/.test(rawExpr)) {
+        parsedVal = parseFloat(rawExpr);
+      } else if (rawExpr === "true" || rawExpr === "True") {
+        parsedVal = true;
+      } else if (rawExpr === "false" || rawExpr === "False") {
+        parsedVal = false;
+      } else if ((rawExpr.startsWith('"') && rawExpr.endsWith('"')) || (rawExpr.startsWith("'") && rawExpr.endsWith("'"))) {
+        parsedVal = rawExpr.slice(1, -1);
+      } else {
+        return;
+      }
+
+      foundCount++;
+      appendControlRow(host, `${varName} (${fname})`, parsedVal, fname, (newVal) => {
+        const updatedLines = (files[fname] || "").split("\n");
+        if (!updatedLines[idx]) return;
+        let formatted = String(newVal);
+        if (typeof newVal === "boolean") {
+          formatted = fname.endsWith(".py") ? (newVal ? "True" : "False") : (newVal ? "true" : "false");
+        } else if (typeof newVal === "string") {
+          formatted = JSON.stringify(newVal);
+        }
+        updatedLines[idx] = updatedLines[idx].replace(/=\s*.+$/, "= " + formatted);
+        files[fname] = updatedLines.join("\n");
+        if (activeFile === fname) {
+          document.getElementById("codeEditor").value = files[fname];
+        }
+      });
+    });
+  });
+
+  // 3. Detect embedded image data URLs or rbxassetid textures in code
+  const combined = `${files["manifest.json"]}\n${files["plugin.luau"]}\n${files["helper.py"]}`;
+  const imgMatch = combined.match(/(data:image\/[a-zA-Z]+;base64,[A-Za-z0-9+/=]+|rbxassetid:\/\/\d+)/);
+  if (imgMatch || currentIconData) {
+    foundCount++;
+    const imgCard = document.createElement("div");
+    imgCard.className = "field";
+    imgCard.style.background = "var(--bg-input)";
+    imgCard.style.padding = "8px";
+    imgCard.style.borderRadius = "9px";
+    imgCard.style.border = "1px solid var(--border-dim)";
+    const previewSrc = currentIconData || (imgMatch && imgMatch[1].startsWith("data:image") ? imgMatch[1] : "nipo_light.png");
+    imgCard.innerHTML = `
+      <label style="color:var(--accent);">Detected Image Asset</label>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <img src="${previewSrc}" style="width:36px; height:36px; border-radius:7px; object-fit:cover; border:1px solid var(--border-dim);" />
+        <button class="btn" style="padding:4px 10px; font-size:0.74rem;" onclick="document.getElementById('ideIconUpload').click()">Replace Image</button>
+      </div>
+    `;
+    host.appendChild(imgCard);
+  }
+
+  if (foundCount === 0) {
+    const empty = document.createElement("p");
+    empty.style.fontSize = "0.75rem";
+    empty.style.color = "var(--text-dim)";
+    empty.textContent = "Add variables in code (e.g. local SPEED = 16) or config keys in manifest.json to auto-generate sliders and inputs here.";
+    host.appendChild(empty);
+  }
+}
+
+function appendControlRow(host, labelText, val, sourceTag, onChange) {
+  const row = document.createElement("div");
+  row.className = "field";
+
+  if (typeof val === "number") {
+    const isFloat = !Number.isInteger(val) || (val >= 0 && val <= 2);
+    const min = val < 0 ? val * 2 : 0;
+    const max = isFloat ? Math.max(2, val * 2) : Math.max(100, val * 2);
+    const step = isFloat ? 0.05 : 1;
+
+    row.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <label style="margin:0;">${labelText}</label>
+        <span style="font-size:0.75rem; color:var(--accent); font-weight:700;">${val}</span>
+      </div>
+      <input type="range" min="${min}" max="${max}" step="${step}" value="${val}" style="width:100%; accent-color:var(--accent);" />
+    `;
+    const slider = row.querySelector("input");
+    const badge = row.querySelector("span");
+    slider.addEventListener("input", () => {
+      const next = parseFloat(slider.value);
+      badge.textContent = next;
+      onChange(next);
+    });
+  } else if (typeof val === "boolean") {
+    row.style.display = "flex";
+    row.style.alignItems = "center";
+    row.style.justifyContent = "space-between";
+    row.innerHTML = `
+      <label style="margin:0; color:var(--text-main);">${labelText}</label>
+      <input type="checkbox" ${val ? "checked" : ""} style="width:16px; height:16px; accent-color:var(--accent);" />
+    `;
+    const chk = row.querySelector("input");
+    chk.addEventListener("change", () => onChange(chk.checked));
+  } else {
+    row.innerHTML = `<label>${labelText}</label><input class="input" type="text" />`;
+    const inp = row.querySelector("input");
+    inp.value = String(val ?? "");
+    inp.addEventListener("input", () => onChange(inp.value));
+  }
+
+  host.appendChild(row);
 }
 
 function createNewAddonInIDE() {
-  loadPackageIntoIDE({
-    format: "nipoai-package",
-    manifest: {
-      manifest_version: 1,
-      id: "my-custom-addon",
-      name: "My Custom Add-on",
-      category: "provider",
-      visibility: defaultVis,
-      author: ghUser ? ghUser.login : "community",
-      version: "1.0.0",
-      description: "Extends Nipo with custom capabilities.",
-      icon_id: "rbxassetid://6034287594",
-      requires_helper: false,
-      config: { endpoint: "", model: "", needs_key: true, system_prompt_addon: "" }
-    },
-    scripts: {
-      "plugin.luau": "-- Runs in Roblox Studio\nlocal Addon = {}\nfunction Addon.onPrompt(prompt) return prompt end\nreturn Addon",
-      "helper.py": "# Runs in NipoHelper.exe\ndef run_addon_task(payload):\n    return {'ok': True}"
+  const author = ghUser ? ghUser.login : "community";
+  currentAddonId = "custom-addon-" + Math.floor(100 + Math.random() * 900);
+  currentIconData = "";
+  updateIconPreview("nipo_light.png");
+
+  document.getElementById("ideName").value = "My Custom Add-on";
+  document.getElementById("ideRepoName").value = "";
+  document.getElementById("ideIconId").value = "rbxassetid://6034287594";
+  document.getElementById("ideCat").value = "provider";
+  document.getElementById("ideVis").value = defaultVis;
+  document.getElementById("ideDesc").value = "Custom AI provider or Luau skill for Nipo";
+  document.getElementById("ideTitleDisplay").textContent = "My Custom Add-on";
+
+  files["manifest.json"] = JSON.stringify({
+    id: currentAddonId,
+    name: "My Custom Add-on",
+    category: "provider",
+    version: "1.0.0",
+    author: author,
+    visibility: defaultVis,
+    icon_id: "rbxassetid://6034287594",
+    description: "Custom AI provider or Luau skill for Nipo",
+    config: {
+      endpoint: "https://openai.com",
+      model: "gpt-4o-mini",
+      needs_key: true,
+      temperature: 0.4,
+      rate_limit_url: "https://openai.com",
+      rate_limit_label: "Billing ↗"
     }
-  }, "", "");
+  }, null, 2);
+
+  files["plugin.luau"] = `-- Nipo Studio Hook (Editable variables appear automatically in Properties!)
+local MAX_PARTS = 25
+local AUTO_ANCHOR = true
+
+local Hook = {}
+function Hook.onPrompt(promptText)
+    return promptText
+end
+return Hook`;
+
+  files["helper.py"] = `# NipoHelper Desktop Bridge
+def run_addon_task(payload: dict):
+    return {"ok": True, "message": "Executed from .nipoai helper"}`;
+
+  switchIdeFile("manifest.json");
+  syncPropsToManifest();
+  renderDynamicProperties();
+  showView("ide");
 }
 
 function openRowInIDE(idx) {
   const row = userAddonRows[idx];
-  const pkg = row.package_json || {
-    format: "nipoai-package",
-    manifest: {
-      manifest_version: 1,
-      id: row.id,
-      name: row.name,
-      category: row.category,
-      visibility: row.visibility,
-      author: row.author,
-      icon_id: row.icon_id || "",
-      description: row.description
-    },
-    scripts: { "plugin.luau": "", "helper.py": "" }
-  };
-  loadPackageIntoIDE(pkg, row.repo_url || "", row.icon_data || "");
+  const pkg = row.package_json || {};
+  const m = pkg.manifest || {};
+  const f = pkg.files || {};
+
+  currentAddonId = row.id;
+  currentIconData = row.icon_data || m.icon_data || "";
+  updateIconPreview(currentIconData || "nipo_light.png");
+
+  document.getElementById("ideName").value = row.name || "";
+  document.getElementById("ideRepoName").value = row.repo_url || "";
+  document.getElementById("ideIconId").value = row.icon_id || m.icon_id || "";
+  document.getElementById("ideCat").value = row.category || "provider";
+  document.getElementById("ideVis").value = row.visibility || "public";
+  document.getElementById("ideDesc").value = row.description || "";
+  document.getElementById("ideTitleDisplay").textContent = row.name || row.id;
+
+  files["manifest.json"] = JSON.stringify(m.id ? m : {
+    id: row.id,
+    name: row.name,
+    category: row.category,
+    author: row.author,
+    visibility: row.visibility || "public",
+    icon_id: row.icon_id || "",
+    description: row.description
+  }, null, 2);
+  files["plugin.luau"] = f["plugin.luau"] || "-- Nipo Studio Hook\nreturn {}";
+  files["helper.py"] = f["helper.py"] || "# NipoHelper Bridge\ndef run_addon_task(payload):\n    return {'ok': True}";
+
+  switchIdeFile("manifest.json");
+  syncPropsToManifest();
+  renderDynamicProperties();
+  showView("ide");
 }
 
 function switchIdeFile(fname) {
   activeFile = fname;
-  document.getElementById("codeEditor").value = files[fname] || "";
-  document.querySelectorAll(".file-row").forEach(r => r.classList.remove("active"));
+  document.querySelectorAll(".file-row").forEach(el => el.classList.remove("active"));
   document.getElementById("f-" + fname).classList.add("active");
-  const ind = document.getElementById("activeFileIndicator");
-  if (ind) ind.textContent = fname;
+  document.getElementById("activeFileIndicator").textContent = fname;
+  document.getElementById("codeEditor").value = files[fname];
 }
 
 function syncPropsToManifest() {
-  try {
-    const m = JSON.parse(files["manifest.json"]);
-    const name = document.getElementById("ideName").value.trim() || "Untitled";
-    const rawIcon = document.getElementById("ideIconId").value.trim();
-    m.name = name;
-    m.id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    m.icon_id = rawIcon ? (rawIcon.startsWith("rbxassetid://") ? rawIcon : "rbxassetid://" + rawIcon.replace(/\D/g, "")) : "";
-    m.category = document.getElementById("ideCat").value;
-    m.visibility = document.getElementById("ideVis").value;
-    m.description = document.getElementById("ideDesc").value.trim();
-    if (ghUser) m.author = ghUser.login;
+  const name = document.getElementById("ideName").value.trim() || "Custom Add-on";
+  const vis = document.getElementById("ideVis").value;
+  const iconId = document.getElementById("ideIconId").value.trim();
 
-    document.getElementById("ideTitleDisplay").textContent = name;
-    updateVisBadge(m.visibility);
-    updateIdeIconPreview();
-    files["manifest.json"] = JSON.stringify(m, null, 2);
-    if (activeFile === "manifest.json") document.getElementById("codeEditor").value = files["manifest.json"];
+  document.getElementById("ideTitleDisplay").textContent = name;
+  const badge = document.getElementById("ideVisBadge");
+  badge.textContent = vis;
+  badge.className = "vis-badge " + (vis === "public" ? "vis-public" : "vis-private");
+
+  try {
+    const obj = JSON.parse(files["manifest.json"]);
+    obj.name = name;
+    obj.category = document.getElementById("ideCat").value;
+    obj.visibility = vis;
+    obj.icon_id = iconId;
+    if (currentIconData) obj.icon_data = currentIconData;
+    obj.description = document.getElementById("ideDesc").value;
+    if (ghUser) obj.author = ghUser.login;
+    files["manifest.json"] = JSON.stringify(obj, null, 2);
+    if (activeFile === "manifest.json") {
+      document.getElementById("codeEditor").value = files["manifest.json"];
+    }
   } catch (e) {}
 }
 
-function getCompiledObject() {
+function buildCompiledBundle() {
+  let manifestObj = {};
   try {
-    return {
-      format: "nipoai-package",
-      compiled_at: new Date().toISOString(),
-      manifest: JSON.parse(files["manifest.json"]),
-      scripts: { "plugin.luau": files["plugin.luau"], "helper.py": files["helper.py"] }
-    };
+    manifestObj = JSON.parse(files["manifest.json"]);
   } catch (e) {
-    showToast("Invalid JSON in manifest.json!");
-    return null;
+    throw new Error("manifest.json contains invalid JSON syntax.");
   }
+  const id = manifestObj.id || currentAddonId || slugify(manifestObj.name);
+  manifestObj.id = id;
+  if (currentIconData) manifestObj.icon_data = currentIconData;
+
+  return {
+    format: "nipoai-package",
+    spec_version: 1,
+    compiled_at: new Date().toISOString(),
+    manifest: manifestObj,
+    files: {
+      "plugin.luau": files["plugin.luau"],
+      "helper.py": files["helper.py"]
+    }
+  };
 }
 
 function downloadCompiledNipoai() {
-  const pkg = getCompiledObject();
-  if (!pkg) return;
-  const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = (pkg.manifest.id || "addon") + ".nipoai";
-  a.click();
+  try {
+    const bundle = buildCompiledBundle();
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = bundle.manifest.id + ".nipoai";
+    a.click();
+    showToast("Compiled " + bundle.manifest.id + ".nipoai!");
+  } catch (err) {
+    showToast(err.message);
+  }
 }
 
 function unpackLocalFile(e) {
-  const f = e.target.files[0];
-  if (!f) return;
+  const file = e.target.files[0];
+  if (!file) return;
   const reader = new FileReader();
-  reader.onload = (ev) => {
+  reader.onload = function(ev) {
     try {
-      loadPackageIntoIDE(JSON.parse(ev.target.result), "", "");
-      showToast("Opened " + f.name);
+      const parsed = JSON.parse(ev.target.result);
+      const m = parsed.manifest || parsed;
+      const f = parsed.files || {};
+
+      currentAddonId = m.id || slugify(file.name.replace(/\.nipoai$/i, ""));
+      currentIconData = m.icon_data || "";
+      updateIconPreview(currentIconData || "nipo_light.png");
+
+      document.getElementById("ideName").value = m.name || currentAddonId;
+      document.getElementById("ideIconId").value = m.icon_id || "";
+      document.getElementById("ideCat").value = m.category || "provider";
+      document.getElementById("ideVis").value = m.visibility || "public";
+      document.getElementById("ideDesc").value = m.description || "";
+
+      files["manifest.json"] = JSON.stringify(m, null, 2);
+      files["plugin.luau"] = f["plugin.luau"] || "-- Nipo Studio Hook\nreturn {}";
+      files["helper.py"] = f["helper.py"] || "# NipoHelper Bridge\ndef run_addon_task(payload):\n    return {'ok': True}";
+      switchIdeFile("manifest.json");
+      syncPropsToManifest();
+      renderDynamicProperties();
+      showToast("Unpacked " + file.name + " into IDE!");
     } catch (err) {
-      showToast("Invalid .nipoai file.");
+      showToast("Invalid .nipoai file format.");
     }
   };
-  reader.readAsText(f);
+  reader.readAsText(file);
 }
 
 async function publishCurrentProject() {
-  if (!ghUser) return signInWithGitHub();
-  const pkg = getCompiledObject();
-  if (!pkg) return;
+  if (!ghUser) {
+    window.nipoAuth.openModal(false);
+    return;
+  }
+  let bundle;
+  try {
+    bundle = buildCompiledBundle();
+  } catch (err) {
+    showToast(err.message);
+    return;
+  }
 
-  const m = pkg.manifest;
-  m.author = ghUser.login;
-  const optionalUrl = document.getElementById("ideRepoName").value.trim();
+  const m = bundle.manifest;
+  const repoUrlInput = document.getElementById("ideRepoName").value.trim();
 
-  showToast("Publishing to Nipo Store...");
+  showToast("Publishing " + m.id + " to Nipo Store...");
   const { error } = await sb.from("addons").upsert({
     id: m.id,
     name: m.name,
     category: m.category || "provider",
     description: m.description || "",
     author: ghUser.login,
-    repo_url: optionalUrl || `supabase://addons/${m.id}`,
+    visibility: m.visibility || "public",
     icon_id: m.icon_id || "",
     icon_data: currentIconData || "",
-    visibility: m.visibility || "public",
-    package_json: pkg,
+    repo_url: repoUrlInput || ("https://github.com" + ghUser.login),
+    package_json: bundle,
     updated_at: new Date().toISOString()
-  });
+  }, { onConflict: "id" });
 
-  if (!error) {
-    if (autoCopyRepo) {
-      navigator.clipboard.writeText(m.id);
-      showToast("Published! Add-on ID copied to clipboard.");
-    } else {
-      showToast("Published directly to Nipo Store!");
-    }
-    await refreshMyAddons();
-  } else {
-    showToast("Publish failed: " + error.message);
+  if (error) {
+    showToast("Publish error: " + error.message);
+    return;
   }
-}
 
-document.getElementById("skillDocPreview").textContent = NIPO_SKILL_MD;
-initDraggablePanels();
+  if (autoCopyRepo) {
+    navigator.clipboard.writeText(m.id);
+  }
+
+  showToast(m.visibility === "private"
+    ? "Saved as PRIVATE draft!"
+    : "Published! Live on Nipo Store & Studio Plugin.");
+  await refreshMyAddons();
+  showView("dashboard");
+}
