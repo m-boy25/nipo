@@ -199,7 +199,7 @@
       <div class="dash-top">
         <div>
           <h2 style="font-size:1.75rem; font-weight:800;">Developer Studio</h2>
-          <p style="color:var(--text-dim); font-size:0.92rem;">Manage your compiled <code>.nipoai</code> packages, public/private visibility, and GitHub repositories.</p>
+          <p style="color:var(--text-dim); font-size:0.92rem;">Manage your compiled <code>.nipoai</code> packages, public/private visibility, and Store listings.</p>
         </div>
         <div style="display:flex; gap:10px;">
           <button class="btn" onclick="refreshMyAddons()">↻ Refresh</button>
@@ -255,7 +255,7 @@
         <div class="set-tab-pane active" id="stab-general">
           <h2 style="font-size:1.5rem; font-weight:800; margin-bottom:6px;">General &amp; Publishing</h2>
           <p style="color:var(--text-dim); font-size:0.88rem; margin-bottom:24px;">
-            Control how new <code>.nipoai</code> projects behave when created or pushed to GitHub.
+            Control how new <code>.nipoai</code> projects behave when created or published.
           </p>
 
           <div class="field">
@@ -268,7 +268,7 @@
 
           <div class="field" style="display:flex; align-items:center; gap:10px; margin-top:20px;">
             <input type="checkbox" id="setAutoCopy" style="width:16px; height:16px; accent-color:var(--accent);" />
-            <label for="setAutoCopy" style="margin:0; color:var(--text-main);">Automatically copy GitHub repository URL after publishing</label>
+            <label for="setAutoCopy" style="margin:0; color:var(--text-main);">Automatically copy Add-on ID after publishing</label>
           </div>
 
           <div style="display:flex; justify-content:flex-end; margin-top:28px;">
@@ -354,12 +354,24 @@
         </div>
         <div class="cauldron-panel-body">
           <div class="field">
+            <label>Add-on Icon (Upload or Roblox ID)</label>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <img id="ideIconPreview" src="nipo_light.png" alt="Icon" style="width:42px; height:42px; border-radius:10px; object-fit:cover; border:1px solid var(--border-dim); background:#0c0c11;" />
+              <input type="file" id="ideIconUpload" accept="image/*" style="display:none;" onchange="handleIconUpload(event)" />
+              <button class="btn" style="padding:5px 10px; font-size:0.76rem;" onclick="document.getElementById('ideIconUpload').click()">Upload Icon</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Roblox Icon ID (Optional)</label>
+            <input class="input" id="ideIconId" placeholder="rbxassetid://6034287594" oninput="syncPropsToManifest()" />
+          </div>
+          <div class="field">
             <label>Add-on Name</label>
             <input class="input" id="ideName" oninput="syncPropsToManifest()" />
           </div>
           <div class="field">
-            <label>GitHub Repo Name</label>
-            <input class="input" id="ideRepoName" placeholder="nipo-addon-name" />
+            <label>Source URL (Optional)</label>
+            <input class="input" id="ideRepoName" placeholder="https://github.com..." />
           </div>
           <div class="field">
             <label>Category</label>
@@ -412,7 +424,7 @@
 
   <div class="toast" id="toast"></div>
 
-   <script>
+  <script>
     window.loadSupabase = function(onReady) {
       const s = document.createElement("script");
       s.src = "https://" + "cdn.jsdelivr." + "net/npm/@supabase/supabase-js@2";
