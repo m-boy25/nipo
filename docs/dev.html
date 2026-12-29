@@ -127,7 +127,7 @@
         <!-- TAB 1: OVERVIEW -->
         <div class="c-tab-pane active" id="ctab-overview">
           <div class="c-hero-card">
-            <img id="mgrHeroIcon" class="c-hero-thumb" src="nipo_light.png" alt="Thumbnail" />
+            <img id="mgrHeroIcon" class="c-hero-thumb" src="nipo_light.png" alt="Icon" />
             <div class="c-hero-meta">
               <h2 id="mgrHeroTitle">Add-on Name</h2>
               <div class="c-meta-line">Add-on access: <strong id="mgrHeroAccess">Public</strong></div>
@@ -154,7 +154,7 @@
               <div class="c-action-card">
                 <div>
                   <h4>🖼 Icon, Thumbnail &amp; Description</h4>
-                  <p>Upload a custom square icon, 16:9 showcase banner thumbnail, and full description for Nipo Store.</p>
+                  <p>Upload a custom square icon, optional 16:9 showcase thumbnail, and full description for Nipo Store.</p>
                 </div>
                 <button class="c-link-btn" onclick="switchCreatorTab('basic')">Edit Media &amp; Info</button>
               </div>
@@ -243,14 +243,17 @@
               </div>
 
               <div>
-                <label style="display:block; font-size:0.78rem; color:var(--text-dim); font-weight:600; margin-bottom:8px;">Showcase Thumbnail (16:9 Banner)</label>
-                <img id="mgrEditThumbPreview" src="nipo_light.png" alt="Thumbnail Preview" style="width:100%; max-width:340px; height:96px; border-radius:12px; object-fit:cover; border:1px solid var(--border-dim); background:var(--bg-card); display:block; margin-bottom:8px;" />
+                <label style="display:block; font-size:0.78rem; color:var(--text-dim); font-weight:600; margin-bottom:8px;">Showcase Thumbnail (16:9 Banner — Optional)</label>
+                <div id="mgrThumbEmptyBox" style="width:100%; max-width:340px; height:96px; border-radius:12px; border:1px dashed var(--border-dim); background:var(--bg-card); display:flex; align-items:center; justify-content:center; color:var(--text-dim); font-size:0.8rem; margin-bottom:8px;">
+                  No thumbnail uploaded
+                </div>
+                <img id="mgrEditThumbPreview" src="" alt="Thumbnail Preview" style="display:none; width:100%; max-width:340px; height:96px; border-radius:12px; object-fit:cover; border:1px solid var(--border-dim); background:var(--bg-card); margin-bottom:8px;" />
                 <div style="display:flex; gap:8px;">
                   <label class="btn" style="cursor:pointer; font-size:0.76rem;">
                     Upload Thumbnail
-                    <input type="file" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="handleMgrThumbUpload(event)" />
+                    <input type="file" id="mgrThumbInput" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="handleMgrThumbUpload(event)" />
                   </label>
-                  <button class="btn" style="font-size:0.76rem;" onclick="clearMgrThumb()">Reset Thumbnail</button>
+                  <button class="btn btn-danger" id="mgrDeleteThumbBtn" style="display:none; font-size:0.76rem;" onclick="deleteMgrThumbnail()">Delete Thumbnail</button>
                 </div>
               </div>
             </div>
@@ -397,7 +400,7 @@
     </div>
   </section>
 
-  <!-- VIEW 5: CAULDRON MODULAR WORKBENCH IDE (No Roblox Decal ID Input!) -->
+  <!-- VIEW 5: CAULDRON MODULAR WORKBENCH IDE -->
   <section id="view-ide" class="view">
     <div class="cauldron-toolbar">
       <div class="toolbar-group">
@@ -468,13 +471,17 @@
             </div>
           </div>
           <div class="field">
-            <label>Thumbnail (16:9 Banner)</label>
-            <div style="display:flex; flex-direction:column; gap:6px;">
-              <img id="ideThumbPreview" src="nipo_light.png" alt="Thumbnail" style="width:100%; height:64px; border-radius:8px; border:1px solid var(--border-dim); object-fit:cover; background:var(--bg-input);" />
-              <label class="btn" style="cursor:pointer; width:100%; justify-content:center;">
-                Upload Thumbnail
+            <label>Thumbnail (16:9 Banner — Optional)</label>
+            <div id="ideThumbEmptyBox" style="width:100%; height:64px; border-radius:8px; border:1px dashed var(--border-dim); background:var(--bg-input); display:flex; align-items:center; justify-content:center; color:var(--text-dim); font-size:0.75rem;">
+              No thumbnail
+            </div>
+            <img id="ideThumbPreview" src="" alt="Thumbnail" style="display:none; width:100%; height:64px; border-radius:8px; object-fit:cover; border:1px solid var(--border-dim); background:var(--bg-input);" />
+            <div style="display:flex; gap:6px; margin-top:6px;">
+              <label class="btn" style="cursor:pointer; flex:1; justify-content:center;">
+                Upload
                 <input type="file" id="ideThumbUpload" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="handleThumbUpload(event)" />
               </label>
+              <button class="btn btn-danger" id="ideDeleteThumbBtn" style="display:none; padding:6px 10px;" onclick="deleteIdeThumbnail()">Delete</button>
             </div>
           </div>
           <div class="field"><label>Add-on Name</label><input class="input" id="ideName" type="text" oninput="syncPropsToManifest()" /></div>
