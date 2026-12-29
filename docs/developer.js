@@ -4,37 +4,26 @@ const GH_API = "https://" + "api." + "github.com";
 
 const DEV_PROVIDERS = [
   {
-    id: "opencode",
-    name: "OpenCode Zen",
-    badge: "DEFAULT",
-    desc: "Uses OpenCode Zen (kimi-k2.5-free) routed cleanly through your Vercel /api/ai proxy.",
-    endpoint: "https://" + "opencode." + "ai/zen/v1/chat/completions",
-    model: "kimi-k2.5-free",
-    needsKey: true,
-    useProxy: true,
-    placeholder: "Paste your OpenCode Zen API key..."
+    id: "nipo-free",
+    name: "Nipo Free (Built-in)",
+    badge: "FREE • NO KEY NEEDED",
+    desc: "Plug-and-play free tier powered by Nipo's rotated free model pool with a personal per-profile cooldown.",
+    endpoint: "/api/ai",
+    model: "openrouter/free",
+    needsKey: false,
+    isBuiltIn: true,
+    placeholder: "No API key required — uses your profile quota!"
   },
   {
     id: "openrouter",
-    name: "OpenRouter",
-    badge: "FREE ROUTER",
-    desc: "Routes automatically to free coding models via openrouter/free.",
+    name: "OpenRouter (Personal Key)",
+    badge: "ZERO COOLDOWN",
+    desc: "Use your own OpenRouter key (openrouter/free or any slug) for instant, unthrottled builds.",
     endpoint: "https://" + "openrouter." + "ai/api/v1/chat/completions",
     model: "openrouter/free",
     needsKey: true,
-    useProxy: false,
+    isBuiltIn: false,
     placeholder: "Paste OpenRouter API key (sk-or-v1-...)..."
-  },
-  {
-    id: "cerebras",
-    name: "Cerebras Cloud",
-    badge: "FREE TIER",
-    desc: "High-speed inference on Qwen-3-32B with a free Cerebras key.",
-    endpoint: "https://" + "api." + "cerebras.ai/v1/chat/completions",
-    model: "qwen-3-32b",
-    needsKey: true,
-    useProxy: false,
-    placeholder: "Paste Cerebras API key (csk-...)..."
   }
 ];
 
@@ -43,8 +32,9 @@ let ghToken = "";
 let ghUser = null;
 
 let savedProv = localStorage.getItem("nipo_dev_provider");
-let activeProviderId = DEV_PROVIDERS.some(p => p.id === savedProv) ? savedProv : "opencode";
+let activeProviderId = DEV_PROVIDERS.some(p => p.id === savedProv) ? savedProv : "nipo-free";
 let providerKeys = JSON.parse(localStorage.getItem("nipo_dev_prov_keys") || "{}");
+let customOrModel = localStorage.getItem("nipo_dev_or_model") || "openrouter/free";
 let defaultVis = localStorage.getItem("nipo_dev_default_vis") || "public";
 let autoCopyRepo = (localStorage.getItem("nipo_dev_auto_copy") !== "false");
 
@@ -128,11 +118,22 @@ function renderProviderCards() {
           ${isSel ? "Active" : "Select"}
         </button>
       </div>
-      <p style="color:var(--text-dim); font-size:0.83rem; margin-bottom:10px;">${p.desc}</p>
-      <input type="password" class="input" placeholder="${p.placeholder}" value="${providerKeys[p.id] || ""}" oninput="providerKeys['${p.id}'] = this.value" />
+      <p style="color:var(--text-dim); font-size:0.83rem; margin-bottom:${p.needsKey ? "10px" : "0"};">${p.desc}</p>
+      ${p.needsKey ? `
+        <input type="password" class="input" style="margin-bottom:8px;" placeholder="${p.placeholder}" value="${providerKeys[p.id] || ""}" oninput="providerKeys['${p.id}'] = this.value" />
+        <input type="text" class="input" placeholder="Model slug (e.g. openrouter/free)" value="${customOrModel}" oninput="customOrModel = this.value" />
+      ` : ""}
     `;
     wrap.appendChild(card);
   });
+
+  const addMoreBox = document.createElement("div");
+  addMoreBox.style.cssText = "display:flex; justify-content:space-between; align-items:center; padding:14px 16px; border:1px dashed var(--border-dim); border-radius:14px; margin-top:6px;";
+  addMoreBox.innerHTML = `
+    <span style="font-size:0.84rem; color:var(--text-dim);">Need more AI providers?</span>
+    <a class="btn" href="index.html" style="padding:6px 12px; font-size:0.8rem;">Browse Add-ons ↗</a>
+  `;
+  wrap.appendChild(addMoreBox);
 }
 
 function selectDevProvider(id) {
@@ -156,6 +157,7 @@ function saveAccountSettings() {
 
   localStorage.setItem("nipo_dev_provider", activeProviderId);
   localStorage.setItem("nipo_dev_prov_keys", JSON.stringify(providerKeys));
+  localStorage.setItem("nipo_dev_or_model", customOrModel.trim() || "openrouter/free");
   localStorage.setItem("nipo_dev_default_vis", defaultVis);
   localStorage.setItem("nipo_dev_auto_copy", String(autoCopyRepo));
   updateIdeProviderBadge();
@@ -196,11 +198,13 @@ async function deleteDeveloperAccount() {
 
   if (sb && ghUser) {
     await sb.from("addons").delete().eq("author", ghUser.login);
+    await sb.from("user_usage").delete().eq("profile_id", "github:@" + ghUser.login);
     await sb.auth.signOut();
   }
 
   localStorage.removeItem("nipo_dev_provider");
   localStorage.removeItem("nipo_dev_prov_keys");
+  localStorage.removeItem("nipo_dev_or_model");
   localStorage.removeItem("nipo_provider_tok");
   localStorage.removeItem("nipo_dev_default_vis");
   localStorage.removeItem("nipo_dev_auto_copy");
@@ -590,19 +594,30 @@ function extractFirstJson(raw) {
 }
 
 async function callDevProvider(prov, key, payload) {
-  if (prov.useProxy) {
+  if (prov.isBuiltIn) {
+    const pid = ghUser ? ("github:@" + ghUser.login) : "guest:web";
+    const pname = ghUser ? ("@" + ghUser.login) : "Web Guest";
     return fetch("/api/ai", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ endpoint: prov.endpoint, apiKey: key, body: payload })
+      body: JSON.stringify({
+        mode: "free",
+        profileId: pid,
+        displayName: pname,
+        body: payload
+      })
     });
   }
+
   const headers = { "Content-Type": "application/json" };
   if (key) headers["Authorization"] = "Bearer " + key;
   return fetch(prov.endpoint, {
     method: "POST",
     headers: headers,
-    body: JSON.stringify(payload)
+    body: JSON.stringify({
+      ...payload,
+      model: customOrModel || prov.model
+    })
   });
 }
 
@@ -635,8 +650,8 @@ async function runIdeAi(overridePrompt) {
         messages: [{ role: "system", content: sys }, { role: "user", content: userText }],
         temperature: 0.3
       });
-      if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
       lastPlanText = cleanAiText(data.choices[0].message.content);
       const div = document.createElement("div");
       div.className = "bubble-ai";
@@ -644,7 +659,7 @@ async function runIdeAi(overridePrompt) {
       feed.appendChild(div);
       feed.scrollTop = feed.scrollHeight;
     } catch (e) {
-      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">Connection error (${e.message}). Check your ${prov.name} key in Settings.</div>`;
+      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">${e.message}</div>`;
     }
   } else {
     const sys = `You are Nipo Add-on Builder in ACT mode. ${schemaContext} Return ONLY a single valid JSON object with keys: "manifest" (object), "plugin_luau" (string), and "helper_py" (string).`;
@@ -654,8 +669,8 @@ async function runIdeAi(overridePrompt) {
         messages: [{ role: "system", content: sys }, { role: "user", content: userText }],
         temperature: 0.2
       });
-      if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
+      if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
       const gen = extractFirstJson(data.choices[0].message.content);
       loadPackageIntoIDE({
         manifest: gen.manifest,
@@ -664,7 +679,7 @@ async function runIdeAi(overridePrompt) {
       feed.innerHTML += `<div class="bubble-ai bubble-ai-dim">✔ built ${gen.manifest?.name || "add-on"} across manifest.json, plugin.luau &amp; helper.py!</div>`;
       feed.scrollTop = feed.scrollHeight;
     } catch (e) {
-      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">Failed to build add-on (${e.message}).</div>`;
+      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">${e.message}</div>`;
     }
   }
 }
