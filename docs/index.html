@@ -76,6 +76,7 @@
     .addon-card { background: var(--bg-surface); border: 1px solid var(--border-dim); border-radius: 16px; padding: 18px 20px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
     .addon-left { display: flex; align-items: center; gap: 14px; }
     .addon-badge { width: 44px; height: 44px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border-dim); display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--accent); flex-shrink: 0; }
+    .addon-icon-img { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; border: 1px solid var(--border-dim); background: var(--bg-card); flex-shrink: 0; }
     .addon-meta h4 { font-size: 1rem; margin-bottom: 2px; }
     .addon-meta p { font-size: 0.84rem; color: var(--text-dim); }
     .addon-tag { display: inline-block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--accent); font-weight: 700; margin-top: 4px; }
@@ -194,6 +195,17 @@
       renderAddons();
     }
 
+    function resolveIconUrl(item) {
+      if (item.icon_data && item.icon_data.startsWith("data:image")) {
+        return item.icon_data;
+      }
+      const numMatch = String(item.icon_id || "").match(/(\d{5,})/);
+      if (numMatch) {
+        return "https://" + "www.roblox." + "com/asset-thumbnail/image?assetId=" + numMatch[1] + "&width=150&height=150&format=png";
+      }
+      return "";
+    }
+
     async function loadAddonsFromSupabase() {
       const container = document.getElementById("addonContainer");
       container.innerHTML = `<p style="color:var(--text-dim);">Loading published add-ons...</p>`;
@@ -237,18 +249,23 @@
 
       filtered.forEach(item => {
         const initials = (item.name || "NP").slice(0, 2).toUpperCase();
+        const imgUrl = resolveIconUrl(item);
+        const badgeHtml = imgUrl
+          ? `<img class="addon-icon-img" src="${imgUrl}" alt="${item.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" /><div class="addon-badge" style="display:none;">${initials}</div>`
+          : `<div class="addon-badge">${initials}</div>`;
+
         const card = document.createElement("div");
         card.className = "addon-card";
         card.innerHTML = `
           <div class="addon-left">
-            <div class="addon-badge">${initials}</div>
+            ${badgeHtml}
             <div class="addon-meta">
               <h4>${item.name}</h4>
               <p>${item.description || ""}</p>
               <span class="addon-tag">${item.category} • by @${item.author || "community"}</span>
             </div>
           </div>
-          <button class="copy-btn" title="Copy GitHub Repo URL" onclick="copyRepo('${item.repo_url}', this)">+</button>
+          <button class="copy-btn" title="Copy Add-on ID" onclick="copyAddonId('${item.id}', this)">+</button>
         `;
         grid.appendChild(card);
       });
@@ -257,8 +274,8 @@
       container.appendChild(grid);
     }
 
-    function copyRepo(url, btn) {
-      navigator.clipboard.writeText(url);
+    function copyAddonId(id, btn) {
+      navigator.clipboard.writeText(id);
       btn.textContent = "✓";
       btn.style.color = "var(--accent)";
       btn.style.borderColor = "var(--accent)";
