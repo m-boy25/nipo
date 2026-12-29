@@ -1,4 +1,4 @@
-// docs/nipo-auth.js — Fixed Unified Auth (6-Digit Studio ID, GitHub & Email)
+// docs/nipo-auth.js — Single Unified Supabase Client (Auto Sign-In, GitHub OAuth, Email & 6-Digit Studio ID)
 const NIPO_SB_URL = "https://" + "gwmkqldgfsrywaelsglz." + "supabase.co";
 const NIPO_SB_KEY = "sb_publishable_GVfOUGQ5n8ziJhVnFGwbMw_HZna1g4U";
 
@@ -16,6 +16,12 @@ window.nipoAuth = {
     if (this.sb) fn(this.user, this.profile);
   },
 
+  _notify() {
+    this.listeners.forEach(fn => {
+      try { fn(this.user, this.profile); } catch (e) {}
+    });
+  },
+
   ensureClient() {
     if (this.sb) return Promise.resolve(this.sb);
     if (this._initPromise) return this._initPromise;
@@ -23,7 +29,17 @@ window.nipoAuth = {
     this._initPromise = new Promise((resolve) => {
       const finish = () => {
         if (!this.sb && window.supabase) {
-          this.sb = window.supabase.createClient(NIPO_SB_URL, NIPO_SB_KEY);
+          this.sb = window.supabase.createClient(NIPO_SB_URL, NIPO_SB_KEY, {
+            auth: {
+              persistSession: true,
+              autoRefreshToken: true,
+              detectSessionInUrl: true
+            }
+          });
+          this.sb.auth.onAuthStateChange((_event, session) => {
+            this.user = session ? session.user : null;
+            this._syncProfileAndNotify();
+          });
         }
         resolve(this.sb);
       };
@@ -178,20 +194,31 @@ window.nipoAuth = {
 
     this.profile = { ...(this.profile || {}), ...rbxInfo };
     statusEl.textContent = `✔ Paired with @${rbxInfo.roblox_username}!`;
-    this.listeners.forEach(fn => fn(this.user, this.profile));
+    this._notify();
     setTimeout(() => this.closeModal(), 900);
   },
 
   async signInOAuth(provider) {
     await this.ensureClient();
     const statusEl = document.getElementById("naStatusMsg");
-    if (statusEl) statusEl.textContent = "Redirecting to " + provider + "...";
+    if (statusEl) statusEl.textContent = "Opening GitHub OAuth...";
 
-    const opts = { redirectTo: window.location.origin + window.location.pathname };
-    if (provider === "github") opts.scopes = "repo delete_repo";
+    const cleanRedirect = window.location.origin + window.location.pathname;
+    const { data, error } = await this.sb.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: cleanRedirect,
+        skipBrowserRedirect: true
+      }
+    });
 
-    const { error } = await this.sb.auth.signInWithOAuth({ provider, options: opts });
-    if (error && statusEl) statusEl.textContent = "Auth Error: " + error.message;
+    if (error) {
+      if (statusEl) statusEl.textContent = "OAuth Error: " + error.message;
+      return;
+    }
+    if (data && data.url) {
+      window.location.assign(data.url);
+    }
   },
 
   async signInEmail() {
@@ -224,20 +251,11 @@ window.nipoAuth = {
     return !error;
   },
 
-  async init() {
-    await this.ensureClient();
-    await this.refreshSession();
-  },
-
-  async refreshSession() {
-    await this.ensureClient();
-    const { data: { session } } = await this.sb.auth.getSession();
-    this.user = session ? session.user : null;
-
+  async _syncProfileAndNotify() {
     const localRbx = JSON.parse(localStorage.getItem("nipo_linked_roblox") || "null");
     this.profile = localRbx || {};
 
-    if (this.user) {
+    if (this.user && this.sb) {
       const { data } = await this.sb
         .from("user_profiles")
         .select("*")
@@ -254,7 +272,14 @@ window.nipoAuth = {
         });
       }
     }
-    this.listeners.forEach(fn => fn(this.user, this.profile));
+    this._notify();
+  },
+
+  async init() {
+    await this.ensureClient();
+    const { data: { session } } = await this.sb.auth.getSession();
+    this.user = session ? session.user : null;
+    await this._syncProfileAndNotify();
   }
 };
 
