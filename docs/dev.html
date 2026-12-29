@@ -5,124 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nipo Developer Platform — Build &amp; Publish .nipoai Add-ons</title>
   <link rel="icon" type="image/png" href="nipo_light.png" />
-  <style>
-    :root {
-      --bg-base: #0a0a0c;
-      --bg-panel: #111116;
-      --bg-card: #17171f;
-      --bg-input: #0e0e13;
-      --border-dim: #242430;
-      --mint-start: #6ed782;
-      --emerald-end: #2daf69;
-      --accent: #44c376;
-      --text-main: #f0f0f5;
-      --text-dim: #8e8ea0;
-      --danger: #e05252;
-      --warn: #e0a852;
-      --grad: linear-gradient(135deg, var(--mint-start), var(--emerald-end));
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    body { background: var(--bg-base); color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column; }
-
-    header { height: 54px; background: var(--bg-panel); border-bottom: 1px solid var(--border-dim); padding: 0 20px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 50; }
-    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text-main); font-weight: 800; font-size: 1.05rem; }
-    .brand img { width: 26px; height: 26px; object-fit: contain; }
-    .badge-dev { font-size: 0.7rem; padding: 2px 8px; border-radius: 6px; background: rgba(68, 195, 118, 0.14); color: var(--accent); border: 1px solid rgba(68, 195, 118, 0.35); font-weight: 700; }
-    .nav-right { display: flex; align-items: center; gap: 10px; }
-
-    .btn { background: var(--bg-card); border: 1px solid var(--border-dim); color: var(--text-main); padding: 7px 13px; border-radius: 9px; font-size: 0.82rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: 0.15s; text-decoration: none; }
-    .btn:hover { border-color: var(--accent); }
-    .btn-primary { background: var(--grad); color: #0a0a0c; border: none; font-weight: 700; }
-    .btn-primary:hover { opacity: 0.92; }
-    .btn-danger { border-color: rgba(224, 82, 82, 0.4); color: var(--danger); }
-    .btn-danger:hover { background: var(--danger); color: #fff; }
-
-    .profile-wrap { position: relative; }
-    .user-pill { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 5px; border-radius: 999px; background: var(--bg-card); border: 1px solid var(--border-dim); font-size: 0.82rem; font-weight: 600; cursor: pointer; }
-    .user-pill img { width: 23px; height: 23px; border-radius: 50%; object-fit: cover; }
-
-    .dropdown-menu { position: absolute; top: 44px; right: 0; width: 195px; background: var(--bg-panel); border: 1px solid var(--border-dim); border-radius: 12px; padding: 6px; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65); display: none; flex-direction: column; gap: 2px; z-index: 90; }
-    .dropdown-menu.open { display: flex; }
-    .drop-item { background: transparent; border: none; color: var(--text-main); padding: 8px 12px; border-radius: 8px; font-size: 0.84rem; font-weight: 600; text-align: left; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
-    .drop-item:hover { background: var(--bg-card); }
-    .drop-divider { height: 1px; background: var(--border-dim); margin: 4px 6px; }
-    .drop-danger { color: var(--danger); }
-    .drop-danger:hover { background: rgba(224, 82, 82, 0.14); }
-
-    .view { display: none; flex: 1; }
-    .view.active { display: flex; flex-direction: column; }
-
-    .dev-hero { max-width: 960px; margin: 0 auto; padding: 72px 24px; text-align: center; }
-    .dev-hero h1 { font-size: clamp(2.2rem, 4.5vw, 3.4rem); font-weight: 800; line-height: 1.14; letter-spacing: -1.2px; margin-bottom: 18px; }
-    .dev-hero h1 span { background: var(--grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .dev-hero p { color: var(--text-dim); font-size: 1.08rem; max-width: 650px; margin: 0 auto 32px; }
-    .feature-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; margin-top: 52px; text-align: left; }
-
-    .card { background: var(--bg-panel); border: 1px solid var(--border-dim); border-radius: 16px; padding: 20px; }
-    .card h3 { font-size: 1.02rem; margin-bottom: 6px; }
-    .card p { font-size: 0.86rem; color: var(--text-dim); line-height: 1.5; }
-
-    .container { max-width: 1080px; width: 100%; margin: 0 auto; padding: 36px 24px; }
-    .dash-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 28px; }
-    .addon-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
-    .addon-item { background: var(--bg-panel); border: 1px solid var(--border-dim); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
-    .vis-badge { font-size: 0.68rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; text-transform: uppercase; }
-    .vis-public { background: rgba(68, 195, 118, 0.14); color: var(--accent); border: 1px solid rgba(68, 195, 118, 0.35); }
-    .vis-private { background: rgba(224, 168, 82, 0.14); color: var(--warn); border: 1px solid rgba(224, 168, 82, 0.35); }
-    .item-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-dim); }
-
-    .account-box { max-width: 640px; margin: 48px auto; background: var(--bg-panel); border: 1px solid var(--border-dim); border-radius: 18px; padding: 30px; width: 92%; }
-    .field { margin-bottom: 12px; }
-    .field label { display: block; font-size: 0.78rem; color: var(--text-dim); margin-bottom: 4px; font-weight: 600; }
-    .input, select, textarea { width: 100%; background: var(--bg-input); border: 1px solid var(--border-dim); color: var(--text-main); padding: 8px 11px; border-radius: 9px; font-size: 0.84rem; outline: none; }
-    .input:focus, select:focus, textarea:focus { border-color: var(--accent); }
-
-    .settings-shell { flex: 1; width: 100%; background: var(--bg-base); display: grid; grid-template-columns: 250px 1fr; min-height: calc(100vh - 54px); }
-    @media (max-width: 760px) { .settings-shell { grid-template-columns: 1fr; } }
-    .set-sidebar { background: var(--bg-panel); border-right: 1px solid var(--border-dim); padding: 24px 14px; display: flex; flex-direction: column; gap: 6px; }
-    .set-sidebar-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-dim); font-weight: 700; padding: 0 12px 10px; }
-    .set-nav-btn { background: transparent; border: none; color: var(--text-dim); padding: 10px 14px; border-radius: 9px; font-size: 0.86rem; font-weight: 600; text-align: left; cursor: pointer; transition: 0.15s; }
-    .set-nav-btn:hover { background: rgba(255, 255, 255, 0.03); color: var(--text-main); }
-    .set-nav-btn.active { background: var(--bg-card); color: var(--accent); }
-    .set-nav-btn.danger-tab.active { color: var(--danger); background: rgba(224, 82, 82, 0.1); }
-    .set-content { padding: 36px 48px; max-width: 880px; width: 100%; }
-    .set-tab-pane { display: none; }
-    .set-tab-pane.active { display: block; }
-    .danger-zone { border: 1px solid rgba(224, 82, 82, 0.45); background: rgba(224, 82, 82, 0.05); border-radius: 14px; padding: 20px; }
-    .danger-zone h3 { color: var(--danger); font-size: 1rem; margin-bottom: 6px; }
-    .danger-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-top: 12px; margin-top: 12px; border-top: 1px solid rgba(224, 82, 82, 0.2); }
-
-    /* Cauldron Modular Workbench */
-    .cauldron-toolbar { height: 42px; background: #0d0d11; border-bottom: 1px solid var(--border-dim); padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .toolbar-group { display: flex; align-items: center; gap: 8px; position: relative; }
-
-    .add-panel-menu { position: absolute; top: 36px; left: 0; width: 210px; background: #181820; border: 1px solid #2e2e3d; border-radius: 10px; padding: 6px; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75); display: none; flex-direction: column; gap: 3px; z-index: 80; }
-    .add-panel-menu.open { display: flex; }
-
-    .cauldron-board { flex: 1; display: flex; gap: 6px; padding: 6px; background: #070709; height: calc(100vh - 96px); overflow-x: auto; overflow-y: hidden; }
-    .cauldron-panel { background: var(--bg-panel); border: 1px solid var(--border-dim); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; min-width: 240px; flex: 1; transition: border-color 0.15s; }
-    .cauldron-panel.narrow { flex: 0 0 265px; }
-    .cauldron-panel.wide { flex: 2.2; min-width: 360px; }
-    .cauldron-panel.drag-over { border-color: var(--accent); }
-    .cauldron-panel.hidden-panel { display: none; }
-
-    .cauldron-panel-head { height: 36px; background: #14141b; border-bottom: 1px solid var(--border-dim); padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 0.78rem; font-weight: 700; color: var(--text-dim); cursor: grab; user-select: none; flex-shrink: 0; }
-    .cauldron-panel-head:active { cursor: grabbing; }
-    .panel-close { background: transparent; border: none; color: var(--text-dim); font-size: 0.95rem; cursor: pointer; padding: 2px 6px; border-radius: 5px; }
-    .panel-close:hover { background: rgba(255, 255, 255, 0.08); color: var(--text-main); }
-
-    .cauldron-panel-body { flex: 1; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
-    .pane-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-dim); font-weight: 700; margin-bottom: 6px; }
-    .file-row { padding: 7px 10px; border-radius: 7px; font-size: 0.82rem; font-weight: 600; color: var(--text-dim); cursor: pointer; display: flex; justify-content: space-between; margin-bottom: 3px; }
-    .file-row:hover { background: rgba(255,255,255,0.03); color: var(--text-main); }
-    .file-row.active { background: rgba(68, 195, 118, 0.14); color: var(--accent); }
-
-    #codeEditor { flex: 1; width: 100%; background: var(--bg-base); color: #b8f5c8; border: none; padding: 16px; font-family: 'Fira Code', 'Consolas', monospace; font-size: 0.86rem; line-height: 1.6; resize: none; outline: none; }
-    .skill-pre { background: #0c0c11; border: 1px solid var(--border-dim); border-radius: 8px; padding: 10px; font-family: 'Fira Code', monospace; font-size: 0.75rem; color: var(--text-dim); white-space: pre-wrap; line-height: 1.45; }
-
-    .toast { position: fixed; bottom: 18px; right: 18px; background: var(--bg-card); border: 1px solid var(--accent); padding: 10px 16px; border-radius: 12px; font-size: 0.84rem; font-weight: 600; display: none; z-index: 100; }
-  </style>
+  <link rel="stylesheet" href="dev.css" />
 </head>
 <body>
 
@@ -137,7 +20,7 @@
 
     <div class="nav-right" id="navGuest">
       <a class="btn" href="index.html">← Back to Nipo</a>
-      <button class="btn btn-primary" onclick="signInWithGitHub()">Continue with GitHub</button>
+      <button class="btn btn-primary" onclick="window.nipoAuth.openModal(false)">Sign In</button>
     </div>
 
     <div class="nav-right" id="navAuthed" style="display:none;">
@@ -149,7 +32,7 @@
           <span style="font-size:0.7rem; color:var(--text-dim);">▼</span>
         </div>
         <div class="dropdown-menu" id="profileDropdown">
-          <button class="drop-item" onclick="openProfileView()">Profile</button>
+          <button class="drop-item" onclick="openProfileView()">Profile &amp; Connections</button>
           <button class="drop-item" onclick="openSettingsView('general')">Settings</button>
           <div class="drop-divider"></div>
           <button class="drop-item drop-danger" onclick="signOutUser()">Sign Out</button>
@@ -158,7 +41,7 @@
     </div>
   </header>
 
-  <!-- VIEW 1: DEVELOPER FRONT PAGE -->
+  <!-- VIEW 1: LANDING -->
   <section id="view-landing" class="view active">
     <div class="dev-hero">
       <div class="badge-dev" style="display:inline-block; margin-bottom:16px;">Nipo Add-on SDK &amp; .nipoai Compiler</div>
@@ -168,8 +51,8 @@
         Arrange modular editor panels, copy our <code>SKILL.md</code> spec into Claude or ChatGPT, compile into a single <code>.nipoai</code> bundle, and publish with one click.
       </p>
       <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
-        <button class="btn btn-primary" style="padding:14px 26px; font-size:0.95rem;" onclick="signInWithGitHub()">
-          Continue with GitHub →
+        <button class="btn btn-primary" style="padding:14px 26px; font-size:0.95rem;" onclick="window.nipoAuth.openModal(false)">
+          Sign In to Developer Studio →
         </button>
         <button class="btn" style="padding:14px 22px; font-size:0.95rem;" onclick="createNewAddonInIDE()">
           Open Modular IDE
@@ -193,7 +76,7 @@
     </div>
   </section>
 
-  <!-- VIEW 2: STUDIO DASHBOARD -->
+  <!-- VIEW 2: DASHBOARD -->
   <section id="view-dashboard" class="view">
     <div class="container">
       <div class="dash-top">
@@ -206,32 +89,52 @@
           <button class="btn btn-primary" onclick="createNewAddonInIDE()">+ Create New Add-on</button>
         </div>
       </div>
-
-      <div id="dashboardContent">
-        <p style="color:var(--text-dim);">Loading your add-ons...</p>
-      </div>
+      <div id="dashboardContent"><p style="color:var(--text-dim);">Loading your add-ons...</p></div>
     </div>
   </section>
 
-  <!-- VIEW 3: DEVELOPER PROFILE -->
+  <!-- VIEW 3: PROFILE & CONNECTED ACCOUNTS -->
   <section id="view-profile" class="view">
     <div class="account-box">
-      <div style="display:flex; align-items:center; gap:16px; margin-bottom:20px;">
+      <div style="display:flex; align-items:center; gap:16px; margin-bottom:22px;">
         <img id="profAvatar" src="" alt="" style="width:64px; height:64px; border-radius:50%; border:2px solid var(--accent);" />
         <div>
           <h2 id="profName" style="font-size:1.4rem; font-weight:800;">@developer</h2>
-          <p id="profEmail" style="color:var(--text-dim); font-size:0.86rem;">GitHub OAuth Verified Developer</p>
+          <p id="profEmail" style="color:var(--text-dim); font-size:0.86rem;">Nipo Developer Account</p>
         </div>
       </div>
 
       <div class="card" style="background:var(--bg-input); margin-bottom:18px;">
-        <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
+        <div style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.8px; color:var(--text-dim); font-weight:700; margin-bottom:8px;">
+          Connected Accounts
+        </div>
+        <div class="conn-row">
+          <div>
+            <strong style="font-size:0.9rem;">Roblox Studio</strong>
+            <p id="connRobloxStatus" style="font-size:0.8rem; color:var(--text-dim);">Not linked yet</p>
+          </div>
+          <button class="btn btn-primary" style="padding:5px 12px; font-size:0.78rem;" onclick="window.nipoAuth.openModal(true)">Link / Switch</button>
+        </div>
+        <div class="conn-row">
+          <div>
+            <strong style="font-size:0.9rem;">GitHub</strong>
+            <p id="connGithubStatus" style="font-size:0.8rem; color:var(--text-dim);">Not linked</p>
+          </div>
+          <button class="btn" style="padding:5px 12px; font-size:0.78rem;" onclick="window.nipoAuth.signInOAuth('github')">Connect</button>
+        </div>
+        <div class="conn-row">
+          <div>
+            <strong style="font-size:0.9rem;">Email</strong>
+            <p id="connEmailStatus" style="font-size:0.8rem; color:var(--text-dim);">Not linked</p>
+          </div>
+          <button class="btn" style="padding:5px 12px; font-size:0.78rem;" onclick="window.nipoAuth.openModal(false)">Manage</button>
+        </div>
+      </div>
+
+      <div class="card" style="background:var(--bg-input); margin-bottom:18px;">
+        <div style="display:flex; justify-content:space-between;">
           <span style="color:var(--text-dim); font-size:0.86rem;">Published Add-ons</span>
           <strong id="profAddonCount" style="color:var(--accent);">0</strong>
-        </div>
-        <div style="display:flex; justify-content:space-between;">
-          <span style="color:var(--text-dim); font-size:0.86rem;">GitHub Profile</span>
-          <a id="profGhLink" href="#" target="_blank" style="color:var(--accent); font-size:0.86rem; text-decoration:none;">Open GitHub ↗</a>
         </div>
       </div>
 
@@ -242,7 +145,7 @@
     </div>
   </section>
 
-  <!-- VIEW 4: FULL-SCREEN SIDEBAR SETTINGS -->
+  <!-- VIEW 4: SETTINGS -->
   <section id="view-settings" class="view">
     <div class="settings-shell">
       <aside class="set-sidebar">
@@ -254,10 +157,7 @@
       <div class="set-content">
         <div class="set-tab-pane active" id="stab-general">
           <h2 style="font-size:1.5rem; font-weight:800; margin-bottom:6px;">General &amp; Publishing</h2>
-          <p style="color:var(--text-dim); font-size:0.88rem; margin-bottom:24px;">
-            Control how new <code>.nipoai</code> projects behave when created or published.
-          </p>
-
+          <p style="color:var(--text-dim); font-size:0.88rem; margin-bottom:24px;">Control how new <code>.nipoai</code> projects behave when created or published.</p>
           <div class="field">
             <label>Default Visibility for New Add-ons</label>
             <select id="setDefaultVis">
@@ -265,12 +165,10 @@
               <option value="private">Private (Hidden draft until published)</option>
             </select>
           </div>
-
           <div class="field" style="display:flex; align-items:center; gap:10px; margin-top:20px;">
             <input type="checkbox" id="setAutoCopy" style="width:16px; height:16px; accent-color:var(--accent);" />
             <label for="setAutoCopy" style="margin:0; color:var(--text-main);">Automatically copy Add-on ID after publishing</label>
           </div>
-
           <div style="display:flex; justify-content:flex-end; margin-top:28px;">
             <button class="btn btn-primary" onclick="saveAccountSettings()">Save General Settings</button>
           </div>
@@ -278,16 +176,10 @@
 
         <div class="set-tab-pane" id="stab-privacy">
           <h2 style="font-size:1.5rem; font-weight:800; margin-bottom:6px;">Privacy &amp; GDPR</h2>
-          <p style="color:var(--text-dim); font-size:0.88rem; margin-bottom:22px;">
-            Your preferences are saved strictly in your local browser storage.
-          </p>
-
+          <p style="color:var(--text-dim); font-size:0.88rem; margin-bottom:22px;">Your preferences are saved strictly in your local browser storage.</p>
           <div class="danger-zone">
             <h3>Danger Zone</h3>
-            <p style="color:var(--text-dim); font-size:0.86rem;">
-              In accordance with EU GDPR regulations, you can permanently erase your Nipo developer account and directory listings at any time.
-            </p>
-
+            <p style="color:var(--text-dim); font-size:0.86rem;">In accordance with EU GDPR regulations, you can permanently erase your Nipo developer account and directory listings at any time.</p>
             <div class="danger-row">
               <div>
                 <strong style="font-size:0.9rem; color:var(--danger);">Delete Developer Account &amp; Data</strong>
@@ -301,14 +193,13 @@
     </div>
   </section>
 
-  <!-- VIEW 5: CAULDRON-STYLE MODULAR WORKSPACE -->
+  <!-- VIEW 5: CAULDRON MODULAR WORKSPACE -->
   <section id="view-ide" class="view">
     <div class="cauldron-toolbar">
       <div class="toolbar-group">
         <button class="btn" style="padding:4px 10px; font-size:0.76rem;" onclick="showView(ghUser ? 'dashboard' : 'landing')">← Studio</button>
         <strong id="ideTitleDisplay" style="font-size:0.86rem;">My Custom Add-on</strong>
         <span id="ideVisBadge" class="vis-badge vis-public">public</span>
-
         <button class="btn" style="padding:4px 10px; font-size:0.76rem;" onclick="toggleAddPanelMenu(event)">+ Panel</button>
         <div class="add-panel-menu" id="addPanelMenu" onclick="event.stopPropagation()">
           <button class="drop-item" onclick="openModularPanel('panel-files')">Files Explorer</button>
@@ -330,7 +221,7 @@
       <div class="cauldron-panel narrow" id="panel-files" draggable="true">
         <div class="cauldron-panel-head">
           <span>⋮⋮ Files</span>
-          <button class="panel-close" onclick="closeModularPanel('panel-files')" title="Close Panel">×</button>
+          <button class="panel-close" onclick="closeModularPanel('panel-files')">×</button>
         </div>
         <div class="cauldron-panel-body">
           <div>
@@ -339,40 +230,29 @@
             <div class="file-row" id="f-plugin.luau" onclick="switchIdeFile('plugin.luau')"><span>plugin.luau</span><span>LUAU</span></div>
             <div class="file-row" id="f-helper.py" onclick="switchIdeFile('helper.py')"><span>helper.py</span><span>PY</span></div>
           </div>
-          <div style="margin-top:auto;">
-            <p style="font-size:0.76rem; color:var(--text-dim); line-height:1.45;">
-              Tip: Drag any panel header (<code>⋮⋮</code>) to reorder your workspace or click <code>+ Panel</code> above to restore closed panes.
-            </p>
-          </div>
+          <p style="margin-top:auto; font-size:0.76rem; color:var(--text-dim); line-height:1.45;">
+            Drag any header (<code>⋮⋮</code>) to reorder panels or click <code>+ Panel</code> to restore closed panes.
+          </p>
         </div>
       </div>
 
       <div class="cauldron-panel narrow" id="panel-props" draggable="true">
         <div class="cauldron-panel-head">
           <span>⋮⋮ Properties</span>
-          <button class="panel-close" onclick="closeModularPanel('panel-props')" title="Close Panel">×</button>
+          <button class="panel-close" onclick="closeModularPanel('panel-props')">×</button>
         </div>
         <div class="cauldron-panel-body">
           <div class="field">
             <label>Add-on Icon (Upload or Roblox ID)</label>
             <div style="display:flex; align-items:center; gap:10px;">
-              <img id="ideIconPreview" src="nipo_light.png" alt="Icon" style="width:42px; height:42px; border-radius:10px; object-fit:cover; border:1px solid var(--border-dim); background:#0c0c11;" />
+              <img id="ideIconPreview" src="nipo_light.png" alt="Icon" style="width:42px; height:42px; border-radius:10px; object-fit:cover; border:1px solid var(--border-dim);" />
               <input type="file" id="ideIconUpload" accept="image/*" style="display:none;" onchange="handleIconUpload(event)" />
               <button class="btn" style="padding:5px 10px; font-size:0.76rem;" onclick="document.getElementById('ideIconUpload').click()">Upload Icon</button>
             </div>
           </div>
-          <div class="field">
-            <label>Roblox Icon ID (Optional)</label>
-            <input class="input" id="ideIconId" placeholder="rbxassetid://6034287594" oninput="syncPropsToManifest()" />
-          </div>
-          <div class="field">
-            <label>Add-on Name</label>
-            <input class="input" id="ideName" oninput="syncPropsToManifest()" />
-          </div>
-          <div class="field">
-            <label>Source URL (Optional)</label>
-            <input class="input" id="ideRepoName" placeholder="https://github.com..." />
-          </div>
+          <div class="field"><label>Roblox Icon ID (Optional)</label><input class="input" id="ideIconId" placeholder="rbxassetid://6034287594" oninput="syncPropsToManifest()" /></div>
+          <div class="field"><label>Add-on Name</label><input class="input" id="ideName" oninput="syncPropsToManifest()" /></div>
+          <div class="field"><label>Source URL (Optional)</label><input class="input" id="ideRepoName" placeholder="https://github.com..." /></div>
           <div class="field">
             <label>Category</label>
             <select id="ideCat" onchange="syncPropsToManifest()">
@@ -389,17 +269,14 @@
               <option value="private">Private (Hidden)</option>
             </select>
           </div>
-          <div class="field">
-            <label>Description</label>
-            <input class="input" id="ideDesc" oninput="syncPropsToManifest()" />
-          </div>
+          <div class="field"><label>Description</label><input class="input" id="ideDesc" oninput="syncPropsToManifest()" /></div>
         </div>
       </div>
 
       <div class="cauldron-panel wide" id="panel-code" draggable="true">
         <div class="cauldron-panel-head">
           <span>⋮⋮ Code — <strong id="activeFileIndicator" style="color:var(--text-main);">manifest.json</strong></span>
-          <button class="panel-close" onclick="closeModularPanel('panel-code')" title="Close Panel">×</button>
+          <button class="panel-close" onclick="closeModularPanel('panel-code')">×</button>
         </div>
         <textarea id="codeEditor" spellcheck="false" oninput="files[activeFile] = this.value"></textarea>
       </div>
@@ -407,15 +284,11 @@
       <div class="cauldron-panel narrow" id="panel-skill" draggable="true">
         <div class="cauldron-panel-head">
           <span>⋮⋮ SKILL.md (AI Spec)</span>
-          <button class="panel-close" onclick="closeModularPanel('panel-skill')" title="Close Panel">×</button>
+          <button class="panel-close" onclick="closeModularPanel('panel-skill')">×</button>
         </div>
         <div class="cauldron-panel-body">
-          <p style="font-size:0.8rem; color:var(--text-dim); line-height:1.45;">
-            Want Claude Code, ChatGPT, or Cursor to write your add-on? Copy this skill prompt so your AI knows Nipo's exact <code>.nipoai</code> format.
-          </p>
-          <button class="btn btn-primary" style="width:100%; justify-content:center;" onclick="copyNipoSkillPrompt()">
-            Copy SKILL.md Prompt
-          </button>
+          <p style="font-size:0.8rem; color:var(--text-dim); line-height:1.45;">Copy this skill prompt into Claude Code, ChatGPT, or Cursor so your AI knows Nipo's exact <code>.nipoai</code> format.</p>
+          <button class="btn btn-primary" style="width:100%; justify-content:center;" onclick="copyNipoSkillPrompt()">Copy SKILL.md Prompt</button>
           <div class="skill-pre" id="skillDocPreview"></div>
         </div>
       </div>
@@ -432,7 +305,31 @@
       document.head.appendChild(s);
     };
   </script>
+  <script src="nipo-auth.js"></script>
   <script src="dev-auth.js"></script>
   <script src="dev-ide.js"></script>
+  <script>
+    window.nipoAuth.onReady((user, profile) => {
+      const rbxEl = document.getElementById("connRobloxStatus");
+      const ghEl = document.getElementById("connGithubStatus");
+      const emEl = document.getElementById("connEmailStatus");
+      if (rbxEl) {
+        rbxEl.textContent = profile?.roblox_username ? `Linked: @${profile.roblox_username} (${profile.roblox_user_id})` : "Not linked yet";
+        rbxEl.style.color = profile?.roblox_username ? "var(--accent)" : "var(--text-dim)";
+      }
+      if (user) {
+        const providers = (user.identities || []).map(i => i.provider);
+        const ghName = user.user_metadata?.user_name || user.user_metadata?.preferred_username;
+        if (ghEl) {
+          ghEl.textContent = providers.includes("github") ? `Connected as @${ghName || "github"}` : "Not linked";
+          ghEl.style.color = providers.includes("github") ? "var(--accent)" : "var(--text-dim)";
+        }
+        if (emEl) {
+          emEl.textContent = user.email ? `Verified: ${user.email}` : "Not linked";
+          emEl.style.color = user.email ? "var(--accent)" : "var(--text-dim)";
+        }
+      }
+    });
+  </script>
 </body>
 </html>
