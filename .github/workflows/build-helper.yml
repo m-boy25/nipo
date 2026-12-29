@@ -1,15 +1,12 @@
-name: Build NipoHelper (Windows, macOS & Linux)
+name: Build NipoHelper (Windows, macOS, Linux)
 
 on:
   push:
-    tags:
-      - "v*"
+    branches: [ main ]
+    paths:
+      - 'helper/**'
+      - '.github/workflows/build-helper.yml'
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Release tag (e.g. v2.0.0)"
-        required: true
-        default: "v2.0.0"
 
 permissions:
   contents: write
@@ -21,19 +18,14 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            artifact_name: NipoHelper-Windows.exe
-            pyinstaller_args: --onefile --noconsole --name NipoHelper-Windows
-            output_path: dist/NipoHelper-Windows.exe
-
+            artifact_name: NipoHelper.exe
+            dist_path: dist/NipoHelper.exe
           - os: macos-latest
             artifact_name: NipoHelper-macOS.zip
-            pyinstaller_args: --onefile --windowed --name NipoHelper-macOS
-            output_path: dist/NipoHelper-macOS.zip
-
+            dist_path: dist/NipoHelper-macOS.zip
           - os: ubuntu-latest
             artifact_name: NipoHelper-Linux
-            pyinstaller_args: --onefile --name NipoHelper-Linux
-            output_path: dist/NipoHelper-Linux
+            dist_path: dist/NipoHelper-Linux
 
     runs-on: ${{ matrix.os }}
 
@@ -41,46 +33,37 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: '3.11'
 
-      - name: Install PyInstaller
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install pyinstaller
+          if [ -f helper/requirements.txt ]; then pip install -r helper/requirements.txt; fi
+        shell: bash
 
-      - name: Build NipoHelper binary
+      - name: Build Windows Executable
+        if: matrix.os == 'windows-latest'
         run: |
-          pyinstaller ${{ matrix.pyinstaller_args }} helper/nipo_helper.py
+          pyinstaller --onefile --noconsole --name NipoHelper helper/nipo_helper.py
 
-      - name: Package macOS binary as ZIP
+      - name: Build macOS Universal App Bundle
         if: matrix.os == 'macos-latest'
         run: |
-          cd dist
-          zip -r NipoHelper-macOS.zip NipoHelper-macOS.app NipoHelper-macOS
+          pyinstaller --onefile --windowed --name NipoHelper helper/nipo_helper.py
+          cd dist && zip -r NipoHelper-macOS.zip NipoHelper.app || zip -r NipoHelper-macOS.zip NipoHelper
 
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.artifact_name }}
-          path: ${{ matrix.output_path }}
+      - name: Build Linux Binary
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          pyinstaller --onefile --name NipoHelper-Linux helper/nipo_helper.py
 
-  release:
-    needs: build
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Download all artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-          merge-multiple: true
-
-      - name: Publish GitHub Release
+      - name: Upload built asset to helper-latest release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag || github.ref_name }}
-          files: artifacts/*
-          generate_release_notes: true
+          tag_name: helper-latest
+          name: helper-latest
+          files: ${{ matrix.dist_path }}
