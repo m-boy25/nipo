@@ -49,7 +49,7 @@
       <h1>Build, compile &amp; publish <span>.nipoai add-ons</span> for Roblox Studio.</h1>
       <p>
         Create custom AI providers, Luau system skills, or local desktop software bridges.
-        Manage analytics, visibility, and package configs in a Creator Dashboard built for Nipo developers.
+        Manage analytics, thumbnails, icons, and package configs in a Creator Dashboard built for Nipo developers.
       </p>
       <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
         <button class="btn btn-primary" style="padding:13px 24px; font-size:0.95rem;" onclick="window.nipoAuth.openModal(false)">
@@ -67,7 +67,7 @@
         </div>
         <div class="card">
           <h3>2. Roblox-Style Creator Hub</h3>
-          <p>Manage visibility, edit basic info, inspect live Studio sync counts, and push updates to your add-on from one clean dashboard.</p>
+          <p>Upload custom icons &amp; thumbnails, edit descriptions, inspect live Studio sync counts, and push updates from one dashboard.</p>
         </div>
         <div class="card">
           <h3>3. AI-Ready SKILL.md</h3>
@@ -107,7 +107,7 @@
         <button class="c-nav-btn active" id="cnav-overview" onclick="switchCreatorTab('overview')">Overview</button>
 
         <div class="c-nav-group">Publishing Settings</div>
-        <button class="c-nav-btn" id="cnav-basic" onclick="switchCreatorTab('basic')">Basic Info</button>
+        <button class="c-nav-btn" id="cnav-basic" onclick="switchCreatorTab('basic')">Basic Info &amp; Media</button>
         <button class="c-nav-btn" id="cnav-access" onclick="switchCreatorTab('access')">Access &amp; Visibility</button>
 
         <div class="c-nav-group">Configurations</div>
@@ -124,7 +124,7 @@
           <span id="mgrCrumbTab">Overview</span>
         </div>
 
-        <!-- TAB 1: OVERVIEW (Matches Roblox Creator Dashboard) -->
+        <!-- TAB 1: OVERVIEW -->
         <div class="c-tab-pane active" id="ctab-overview">
           <div class="c-hero-card">
             <img id="mgrHeroIcon" class="c-hero-thumb" src="nipo_light.png" alt="Thumbnail" />
@@ -148,15 +148,15 @@
 
           <div style="margin-bottom:26px;">
             <h3 style="font-size:1.1rem; font-weight:800; margin-bottom:4px;">Get Started</h3>
-            <p style="color:var(--text-dim); font-size:0.86rem; margin-bottom:14px;">Use these tools to grow your add-on installs and configure Studio behavior.</p>
+            <p style="color:var(--text-dim); font-size:0.86rem; margin-bottom:14px;">Use these tools to customize your Storefront media and grow your Studio installs.</p>
 
             <div class="c-cards-3">
               <div class="c-action-card">
                 <div>
-                  <h4>🔗 Share your add-on</h4>
-                  <p>Share your add-on link with Roblox developers so they can sync it in one click.</p>
+                  <h4>🖼 Icon, Thumbnail &amp; Description</h4>
+                  <p>Upload a custom square icon, 16:9 showcase banner thumbnail, and full description for Nipo Store.</p>
                 </div>
-                <button class="c-link-btn" onclick="copyManagedShareLink()">Copy link</button>
+                <button class="c-link-btn" onclick="switchCreatorTab('basic')">Edit Media &amp; Info</button>
               </div>
 
               <div class="c-action-card">
@@ -169,10 +169,10 @@
 
               <div class="c-action-card">
                 <div>
-                  <h4>🚀 Publish regular updates</h4>
-                  <p>Edit <code>plugin.luau</code>, <code>helper.py</code>, or <code>manifest.json</code> in the IDE to push live updates.</p>
+                  <h4>🔗 Share your add-on</h4>
+                  <p>Copy your Nipo Store link to share your package with other Roblox Studio developers.</p>
                 </div>
-                <button class="c-link-btn" onclick="editManagedInIDE()">Update now</button>
+                <button class="c-link-btn" onclick="copyManagedShareLink()">Copy link</button>
               </div>
             </div>
           </div>
@@ -207,18 +207,21 @@
           </div>
         </div>
 
-        <!-- TAB 2: BASIC INFO -->
+        <!-- TAB 2: BASIC INFO, ICON & THUMBNAIL -->
         <div class="c-tab-pane" id="ctab-basic">
-          <div class="card" style="max-width:680px;">
-            <h3 style="margin-bottom:16px;">Basic Info</h3>
+          <div class="card" style="max-width:720px;">
+            <h3 style="margin-bottom:16px;">Basic Info, Icon &amp; Thumbnail</h3>
+
             <div class="field">
               <label>Add-on Name</label>
               <input class="input" id="mgrEditName" type="text" />
             </div>
+
             <div class="field">
               <label>Description</label>
-              <textarea class="input" id="mgrEditDesc" rows="3"></textarea>
+              <textarea class="input" id="mgrEditDesc" rows="4" placeholder="Describe what your add-on builds, connects to, or unlocks in Roblox Studio..."></textarea>
             </div>
+
             <div class="field">
               <label>Category</label>
               <select id="mgrEditCat">
@@ -228,10 +231,30 @@
                 <option value="service">Service (External API)</option>
               </select>
             </div>
-            <div class="field">
-              <label>Roblox Decal Icon ID</label>
-              <input class="input" id="mgrEditIconId" type="text" placeholder="rbxassetid://6034287594" />
+
+            <div style="display:grid; grid-template-columns: 160px 1fr; gap:18px; margin:18px 0; padding:16px; background:var(--bg-input); border:1px solid var(--border-dim); border-radius:12px;">
+              <div>
+                <label style="display:block; font-size:0.78rem; color:var(--text-dim); font-weight:600; margin-bottom:8px;">Plugin Icon (1:1)</label>
+                <img id="mgrEditIconPreview" src="nipo_light.png" alt="Icon Preview" style="width:96px; height:96px; border-radius:14px; object-fit:cover; border:1px solid var(--border-dim); background:var(--bg-card); display:block; margin-bottom:8px;" />
+                <label class="btn" style="cursor:pointer; width:96px; justify-content:center; font-size:0.76rem;">
+                  Upload Icon
+                  <input type="file" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="handleMgrIconUpload(event)" />
+                </label>
+              </div>
+
+              <div>
+                <label style="display:block; font-size:0.78rem; color:var(--text-dim); font-weight:600; margin-bottom:8px;">Showcase Thumbnail (16:9 Banner)</label>
+                <img id="mgrEditThumbPreview" src="nipo_light.png" alt="Thumbnail Preview" style="width:100%; max-width:340px; height:96px; border-radius:12px; object-fit:cover; border:1px solid var(--border-dim); background:var(--bg-card); display:block; margin-bottom:8px;" />
+                <div style="display:flex; gap:8px;">
+                  <label class="btn" style="cursor:pointer; font-size:0.76rem;">
+                    Upload Thumbnail
+                    <input type="file" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="handleMgrThumbUpload(event)" />
+                  </label>
+                  <button class="btn" style="font-size:0.76rem;" onclick="clearMgrThumb()">Reset Thumbnail</button>
+                </div>
+              </div>
             </div>
+
             <button class="btn btn-primary" onclick="saveManagedBasicInfo()">Save Changes</button>
           </div>
         </div>
@@ -374,7 +397,7 @@
     </div>
   </section>
 
-  <!-- VIEW 5: CAULDRON MODULAR WORKBENCH IDE -->
+  <!-- VIEW 5: CAULDRON MODULAR WORKBENCH IDE (No Roblox Decal ID Input!) -->
   <section id="view-ide" class="view">
     <div class="cauldron-toolbar">
       <div class="toolbar-group">
@@ -435,7 +458,7 @@
         </div>
         <div class="cauldron-panel-body">
           <div class="field">
-            <label>Add-on Icon (PNG / JPG)</label>
+            <label>Plugin Icon (PNG / JPG)</label>
             <div style="display:flex; align-items:center; gap:10px;">
               <img id="ideIconPreview" src="nipo_light.png" alt="Icon" style="width:40px; height:40px; border-radius:10px; border:1px solid var(--border-dim); object-fit:cover; background:var(--bg-input);" />
               <label class="btn" style="cursor:pointer; flex:1; justify-content:center;">
@@ -444,8 +467,17 @@
               </label>
             </div>
           </div>
+          <div class="field">
+            <label>Thumbnail (16:9 Banner)</label>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <img id="ideThumbPreview" src="nipo_light.png" alt="Thumbnail" style="width:100%; height:64px; border-radius:8px; border:1px solid var(--border-dim); object-fit:cover; background:var(--bg-input);" />
+              <label class="btn" style="cursor:pointer; width:100%; justify-content:center;">
+                Upload Thumbnail
+                <input type="file" id="ideThumbUpload" accept="image/png,image/jpeg,image/webp" style="display:none;" onchange="handleThumbUpload(event)" />
+              </label>
+            </div>
+          </div>
           <div class="field"><label>Add-on Name</label><input class="input" id="ideName" type="text" oninput="syncPropsToManifest()" /></div>
-          <div class="field"><label>Roblox Decal ID (Optional)</label><input class="input" id="ideIconId" type="text" placeholder="rbxassetid://..." oninput="syncPropsToManifest()" /></div>
           <div class="field">
             <label>Category</label>
             <select id="ideCat" onchange="syncPropsToManifest()">
@@ -462,7 +494,7 @@
               <option value="private">Private (Only You)</option>
             </select>
           </div>
-          <div class="field"><label>Description</label><textarea class="input" id="ideDesc" rows="2" oninput="syncPropsToManifest()"></textarea></div>
+          <div class="field"><label>Description</label><textarea class="input" id="ideDesc" rows="3" oninput="syncPropsToManifest()"></textarea></div>
           <div class="field"><label>GitHub Repo URL (Optional)</label><input class="input" id="ideRepoName" type="text" placeholder="https://github.com" /></div>
         </div>
       </div>
