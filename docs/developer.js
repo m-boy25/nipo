@@ -4,33 +4,36 @@ const GH_API = "https://" + "api." + "github.com";
 
 const DEV_PROVIDERS = [
   {
-    id: "pollinations",
-    name: "Nipo Free Cloud (Plug & Play)",
-    badge: "NO API KEY NEEDED",
-    desc: "Works out of the box with zero setup or API keys required.",
-    endpoint: "https://" + "text." + "pollinations.ai/openai",
-    model: "openai",
-    needsKey: false,
-    placeholder: "No API key required — ready to use!"
+    id: "opencode",
+    name: "OpenCode Zen",
+    badge: "DEFAULT",
+    desc: "Uses OpenCode Zen (kimi-k2.5-free) routed cleanly through your Vercel /api/ai proxy.",
+    endpoint: "https://" + "opencode." + "ai/zen/v1/chat/completions",
+    model: "kimi-k2.5-free",
+    needsKey: true,
+    useProxy: true,
+    placeholder: "Paste your OpenCode Zen API key..."
   },
   {
     id: "openrouter",
-    name: "OpenRouter (Free Router)",
-    badge: "FREE KEY",
+    name: "OpenRouter",
+    badge: "FREE ROUTER",
     desc: "Routes automatically to free coding models via openrouter/free.",
     endpoint: "https://" + "openrouter." + "ai/api/v1/chat/completions",
     model: "openrouter/free",
     needsKey: true,
-    placeholder: "Paste free OpenRouter API key (sk-or-v1-...)..."
+    useProxy: false,
+    placeholder: "Paste OpenRouter API key (sk-or-v1-...)..."
   },
   {
     id: "cerebras",
-    name: "Cerebras Cloud (Free Tier)",
-    badge: "ULTRA-FAST FREE",
+    name: "Cerebras Cloud",
+    badge: "FREE TIER",
     desc: "High-speed inference on Qwen-3-32B with a free Cerebras key.",
     endpoint: "https://" + "api." + "cerebras.ai/v1/chat/completions",
     model: "qwen-3-32b",
     needsKey: true,
+    useProxy: false,
     placeholder: "Paste Cerebras API key (csk-...)..."
   }
 ];
@@ -40,7 +43,7 @@ let ghToken = "";
 let ghUser = null;
 
 let savedProv = localStorage.getItem("nipo_dev_provider");
-let activeProviderId = DEV_PROVIDERS.some(p => p.id === savedProv) ? savedProv : "pollinations";
+let activeProviderId = DEV_PROVIDERS.some(p => p.id === savedProv) ? savedProv : "opencode";
 let providerKeys = JSON.parse(localStorage.getItem("nipo_dev_prov_keys") || "{}");
 let defaultVis = localStorage.getItem("nipo_dev_default_vis") || "public";
 let autoCopyRepo = (localStorage.getItem("nipo_dev_auto_copy") !== "false");
@@ -125,8 +128,8 @@ function renderProviderCards() {
           ${isSel ? "Active" : "Select"}
         </button>
       </div>
-      <p style="color:var(--text-dim); font-size:0.83rem; margin-bottom:${p.needsKey ? "10px" : "0"};">${p.desc}</p>
-      ${p.needsKey ? `<input type="password" class="input" placeholder="${p.placeholder}" value="${providerKeys[p.id] || ""}" oninput="providerKeys['${p.id}'] = this.value" />` : ""}
+      <p style="color:var(--text-dim); font-size:0.83rem; margin-bottom:10px;">${p.desc}</p>
+      <input type="password" class="input" placeholder="${p.placeholder}" value="${providerKeys[p.id] || ""}" oninput="providerKeys['${p.id}'] = this.value" />
     `;
     wrap.appendChild(card);
   });
@@ -578,6 +581,31 @@ function cleanAiText(raw) {
     .trim();
 }
 
+function extractFirstJson(raw) {
+  const cleaned = cleanAiText(raw);
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1) throw new Error("No JSON object returned");
+  return JSON.parse(cleaned.slice(start, end + 1));
+}
+
+async function callDevProvider(prov, key, payload) {
+  if (prov.useProxy) {
+    return fetch("/api/ai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint: prov.endpoint, apiKey: key, body: payload })
+    });
+  }
+  const headers = { "Content-Type": "application/json" };
+  if (key) headers["Authorization"] = "Bearer " + key;
+  return fetch(prov.endpoint, {
+    method: "POST",
+    headers: headers,
+    body: JSON.stringify(payload)
+  });
+}
+
 async function runIdeAi(overridePrompt) {
   const box = document.getElementById("aiPromptBox");
   const userText = overridePrompt || box.value.trim();
@@ -597,22 +625,15 @@ async function runIdeAi(overridePrompt) {
   if (!overridePrompt) box.value = "";
   feed.scrollTop = feed.scrollHeight;
 
-  const headers = { "Content-Type": "application/json" };
-  if (key) headers["Authorization"] = "Bearer " + key;
-
   const schemaContext = `Nipo .nipoai add-ons have 3 files: 1) manifest.json with fields {manifest_version: 1, id, name, category ("provider"|"skill"|"software"|"service"), visibility ("public"|"private"), author, version, description, icon_id, requires_helper, config: {endpoint, model, needs_key, system_prompt_addon}}, 2) plugin.luau (Roblox Studio Lua hooks), 3) helper.py (optional local Python bridge for NipoHelper.exe).`;
 
   if (aiMode === "plan") {
     const sys = `You are Nipo's concise Add-on Architect. ${schemaContext} Reply in 3 short, plain-text sentences explaining what you will configure in manifest.json, plugin.luau, and helper.py. Do NOT write code blocks, JSON, hashtags, or bold asterisks.`;
     try {
-      const res = await fetch(prov.endpoint, {
-        method: "POST",
-        headers: headers,
-        body: JSON.stringify({
-          model: prov.model,
-          messages: [{ role: "system", content: sys }, { role: "user", content: userText }],
-          temperature: 0.3
-        })
+      const res = await callDevProvider(prov, key, {
+        model: prov.model,
+        messages: [{ role: "system", content: sys }, { role: "user", content: userText }],
+        temperature: 0.3
       });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
@@ -623,24 +644,19 @@ async function runIdeAi(overridePrompt) {
       feed.appendChild(div);
       feed.scrollTop = feed.scrollHeight;
     } catch (e) {
-      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">Connection error (${e.message}). Try switching provider in Settings.</div>`;
+      feed.innerHTML += `<div class="bubble-ai" style="color:var(--danger);">Connection error (${e.message}). Check your ${prov.name} key in Settings.</div>`;
     }
   } else {
-    const sys = `You are Nipo Add-on Builder in ACT mode. ${schemaContext} Return ONLY valid raw JSON with keys: "manifest" (object), "plugin_luau" (string), and "helper_py" (string). No markdown fences or extra commentary.`;
+    const sys = `You are Nipo Add-on Builder in ACT mode. ${schemaContext} Return ONLY a single valid JSON object with keys: "manifest" (object), "plugin_luau" (string), and "helper_py" (string).`;
     try {
-      const res = await fetch(prov.endpoint, {
-        method: "POST",
-        headers: headers,
-        body: JSON.stringify({
-          model: prov.model,
-          messages: [{ role: "system", content: sys }, { role: "user", content: userText }],
-          temperature: 0.2
-        })
+      const res = await callDevProvider(prov, key, {
+        model: prov.model,
+        messages: [{ role: "system", content: sys }, { role: "user", content: userText }],
+        temperature: 0.2
       });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
-      const cleaned = cleanAiText(data.choices[0].message.content);
-      const gen = JSON.parse(cleaned);
+      const gen = extractFirstJson(data.choices[0].message.content);
       loadPackageIntoIDE({
         manifest: gen.manifest,
         scripts: { "plugin.luau": gen.plugin_luau || "", "helper.py": gen.helper_py || "" }
