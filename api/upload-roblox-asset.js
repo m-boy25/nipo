@@ -1,5 +1,7 @@
 // api/upload-roblox-asset.js
 // Uploads PNG/JPEG images from Nipo Developer Studio to Roblox Open Cloud & returns rbxassetid://
+const ROBLOX_APIS_BASE = "https://" + "apis.roblox." + "com/assets/v1";
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -35,7 +37,7 @@ export default async function handler(req, res) {
     }));
     form.append("fileContent", new Blob([buffer], { type: mimeType }), `upload.${ext}`);
 
-    const uploadRes = await fetch("https://roblox.com", {
+    const uploadRes = await fetch(ROBLOX_APIS_BASE + "/assets", {
       method: "POST",
       headers: { "x-api-key": apiKey },
       body: form
@@ -51,7 +53,7 @@ export default async function handler(req, res) {
     let assetId = uploadJson.response?.assetId || "";
     for (let i = 0; i < 6 && !assetId && opPath; i++) {
       await new Promise(r => setTimeout(r, 1000));
-      const opRes = await fetch(`https://roblox.com{opPath}`, {
+      const opRes = await fetch(ROBLOX_APIS_BASE + "/" + opPath, {
         headers: { "x-api-key": apiKey }
       });
       if (opRes.ok) {
