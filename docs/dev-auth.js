@@ -4,6 +4,8 @@ let defaultVis = localStorage.getItem("nipo_dev_default_vis") || "public";
 let autoCopyRepo = (localStorage.getItem("nipo_dev_auto_copy") !== "false");
 let userAddonRows = [];
 let managedIndex = -1;
+let mgrPendingIconData = "";
+let mgrPendingThumbData = "";
 
 function showToast(msg) {
   const t = document.getElementById("toast");
@@ -138,13 +140,18 @@ async function refreshMyAddons() {
   renderDashboard();
 }
 
-function getRowThumb(row) {
+function getRowIcon(row) {
   if (row.icon_data && row.icon_data.startsWith("data:image")) return row.icon_data;
-  const numMatch = String(row.icon_id || "").match(/(\d{5,})/);
-  if (numMatch) {
-    return "https://" + "www.roblox." + "com/asset-thumbnail/image?assetId=" + numMatch[1] + "&width=150&height=150&format=png";
-  }
+  const pkgIcon = row.package_json?.manifest?.icon_data;
+  if (pkgIcon && pkgIcon.startsWith("data:image")) return pkgIcon;
   return "nipo_light.png";
+}
+
+function getRowThumb(row) {
+  if (row.thumbnail_data && row.thumbnail_data.startsWith("data:image")) return row.thumbnail_data;
+  const pkgThumb = row.package_json?.manifest?.thumbnail_data;
+  if (pkgThumb && pkgThumb.startsWith("data:image")) return pkgThumb;
+  return getRowIcon(row);
 }
 
 function renderDashboard() {
@@ -164,14 +171,14 @@ function renderDashboard() {
   userAddonRows.forEach((row, idx) => {
     const vis = row.visibility || "public";
     const isPub = (vis === "public");
-    const thumb = getRowThumb(row);
+    const iconUrl = getRowIcon(row);
     const item = document.createElement("div");
     item.className = "addon-item";
     item.onclick = () => openCreatorDashboard(idx);
     item.innerHTML = `
       <div>
         <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
-          <img src="${thumb}" alt="Icon" style="width:44px; height:44px; border-radius:10px; object-fit:cover; background:var(--bg-input);" />
+          <img src="${iconUrl}" alt="Icon" style="width:44px; height:44px; border-radius:10px; object-fit:cover; background:var(--bg-input);" />
           <div style="flex:1; min-width:0;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
               <strong style="font-size:1rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${row.name}</strong>
@@ -192,9 +199,6 @@ function renderDashboard() {
   container.appendChild(grid);
 }
 
-// =========================================================================
-// ROBLOX-STYLE CREATOR DASHBOARD CONTROLLER (#view-manage)
-// =========================================================================
 async function openCreatorDashboard(idx) {
   managedIndex = idx;
   const row = userAddonRows[idx];
@@ -203,15 +207,19 @@ async function openCreatorDashboard(idx) {
   const pkg = row.package_json || {};
   const m = pkg.manifest || {};
   const cfg = m.config || {};
-  const thumb = getRowThumb(row);
+  const iconUrl = getRowIcon(row);
+  const thumbUrl = getRowThumb(row);
+  mgrPendingIconData = row.icon_data || m.icon_data || "";
+  mgrPendingThumbData = row.thumbnail_data || m.thumbnail_data || "";
+
   const visLabel = (row.visibility === "private") ? "Private" : "Public";
   const updatedDate = row.updated_at ? new Date(row.updated_at).toLocaleString() : "Just now";
 
-  document.getElementById("mgrSideIcon").src = thumb;
+  document.getElementById("mgrSideIcon").src = iconUrl;
   document.getElementById("mgrSideTitle").textContent = row.name;
   document.getElementById("mgrCrumbName").textContent = row.name;
 
-  document.getElementById("mgrHeroIcon").src = thumb;
+  document.getElementById("mgrHeroIcon").src = thumbUrl;
   document.getElementById("mgrHeroTitle").textContent = row.name;
   document.getElementById("mgrHeroAccess").textContent = visLabel;
   document.getElementById("mgrHeroCat").textContent = row.category || "addon";
@@ -224,7 +232,8 @@ async function openCreatorDashboard(idx) {
   document.getElementById("mgrEditName").value = row.name || "";
   document.getElementById("mgrEditDesc").value = row.description || "";
   document.getElementById("mgrEditCat").value = row.category || "provider";
-  document.getElementById("mgrEditIconId").value = row.icon_id || "";
+  document.getElementById("mgrEditIconPreview").src = iconUrl;
+  document.getElementById("mgrEditThumbPreview").src = thumbUrl;
   document.getElementById("mgrEditVis").value = row.visibility || "public";
 
   const prompts = Array.isArray(cfg.example_prompts) ? cfg.example_prompts : [];
@@ -275,10 +284,37 @@ async function openCreatorDashboard(idx) {
   }
 }
 
+function handleMgrIconUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    mgrPendingIconData = ev.target.result;
+    document.getElementById("mgrEditIconPreview").src = mgrPendingIconData;
+  };
+  reader.readAsDataURL(file);
+}
+
+function handleMgrThumbUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    mgrPendingThumbData = ev.target.result;
+    document.getElementById("mgrEditThumbPreview").src = mgrPendingThumbData;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearMgrThumb() {
+  mgrPendingThumbData = "";
+  document.getElementById("mgrEditThumbPreview").src = document.getElementById("mgrEditIconPreview").src || "nipo_light.png";
+}
+
 function switchCreatorTab(tabName) {
   const labels = {
     overview: "Overview",
-    basic: "Basic Info",
+    basic: "Basic Info & Media",
     access: "Access & Visibility",
     config: "Config & Endpoints",
     prompts: "Example Prompts"
@@ -322,22 +358,29 @@ async function saveManagedBasicInfo() {
   const nextName = document.getElementById("mgrEditName").value.trim() || row.name;
   const nextDesc = document.getElementById("mgrEditDesc").value.trim();
   const nextCat = document.getElementById("mgrEditCat").value;
-  const nextIcon = document.getElementById("mgrEditIconId").value.trim();
 
   const pkg = row.package_json || { format: "nipoai-package", manifest: {} };
-  pkg.manifest = { ...(pkg.manifest || {}), name: nextName, description: nextDesc, category: nextCat, icon_id: nextIcon };
+  pkg.manifest = {
+    ...(pkg.manifest || {}),
+    name: nextName,
+    description: nextDesc,
+    category: nextCat,
+    icon_data: mgrPendingIconData,
+    thumbnail_data: mgrPendingThumbData
+  };
 
   const { error } = await sb.from("addons").update({
     name: nextName,
     description: nextDesc,
     category: nextCat,
-    icon_id: nextIcon,
+    icon_data: mgrPendingIconData,
+    thumbnail_data: mgrPendingThumbData,
     package_json: pkg,
     updated_at: new Date().toISOString()
   }).eq("id", row.id);
 
   if (!error) {
-    showToast("Saved Basic Info!");
+    showToast("Saved Basic Info, Icon & Thumbnail!");
     await refreshMyAddons();
     openCreatorDashboard(managedIndex);
   } else {
