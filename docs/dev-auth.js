@@ -1,212 +1,221 @@
-const SUPABASE_URL = "https://" + "gwmkqldgfsrywaelsglz." + "supabase.co";
-const SUPABASE_KEY = "sb_publishable_GVfOUGQ5n8ziJhVnFGwbMw_HZna1g4U";
+// docs/nipo-auth.js — Nipo 6-Digit Studio Pairing, Official GitHub Icon & Email Auth
+const NIPO_SB_URL = "https://" + "gwmkqldgfsrywaelsglz." + "supabase.co";
+const NIPO_SB_KEY = "sb_publishable_GVfOUGQ5n8ziJhVnFGwbMw_HZna1g4U";
 
-let sb = null;
-let ghUser = null;
-let defaultVis = localStorage.getItem("nipo_dev_default_vis") || "public";
-let autoCopyRepo = (localStorage.getItem("nipo_dev_auto_copy") !== "false");
-let userAddonRows = [];
+const GITHUB_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>`;
 
-function showToast(msg) {
-  const t = document.getElementById("toast");
-  t.textContent = msg;
-  t.style.display = "block";
-  setTimeout(() => t.style.display = "none", 3400);
-}
+window.nipoAuth = {
+  sb: null,
+  user: null,
+  profile: null,
+  listeners: [],
 
-function showView(name) {
-  document.getElementById("profileDropdown").classList.remove("open");
-  const addMenu = document.getElementById("addPanelMenu");
-  if (addMenu) addMenu.classList.remove("open");
-  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
-  document.getElementById("view-" + name).classList.add("active");
-}
+  onReady(fn) {
+    this.listeners.push(fn);
+    if (this.sb) fn(this.user, this.profile);
+  },
 
-function toggleProfileMenu(e) {
-  e.stopPropagation();
-  document.getElementById("profileDropdown").classList.toggle("open");
-}
+  injectModal() {
+    if (document.getElementById("nipoAuthBackdrop")) return;
+    const style = document.createElement("style");
+    style.textContent = `
+      .na-backdrop { position: fixed; inset: 0; background: rgba(5, 5, 8, 0.8); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 200; }
+      .na-backdrop.open { display: flex; }
+      .na-box { width: 100%; max-width: 400px; background: #111318; border: 1px solid #242833; border-radius: 18px; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.8); display: flex; flex-direction: column; gap: 12px; }
+      .na-pill-btn { width: 100%; height: 46px; background: #1d222b; border: 1px solid #2b313e; border-radius: 11px; color: #f0f2f5; font-size: 0.92rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: 0.15s; }
+      .na-pill-btn:hover { background: #252b36; border-color: #44c376; }
+      .na-pill-btn.nipo { border-color: rgba(68, 195, 118, 0.45); }
+      .na-input { width: 100%; height: 42px; background: #0b0c10; border: 1px solid #2b313e; border-radius: 10px; color: #f0f2f5; padding: 0 12px; font-size: 0.88rem; outline: none; }
+      .na-input:focus { border-color: #44c376; }
+    `;
+    document.head.appendChild(style);
 
-function openProfileView() {
-  if (ghUser) {
-    document.getElementById("profAvatar").src = ghUser.avatar_url;
-    document.getElementById("profName").textContent = "@" + ghUser.login;
-    document.getElementById("profEmail").textContent = ghUser.email || "Nipo Verified Developer";
-    document.getElementById("profAddonCount").textContent = String(userAddonRows.length);
-  }
-  showView("profile");
-}
-
-function switchSettingsTab(tabName) {
-  document.querySelectorAll(".set-nav-btn").forEach(b => b.classList.remove("active"));
-  document.querySelectorAll(".set-tab-pane").forEach(p => p.classList.remove("active"));
-  document.getElementById("snav-" + tabName).classList.add("active");
-  document.getElementById("stab-" + tabName).classList.add("active");
-}
-
-function openSettingsView(initialTab) {
-  document.getElementById("setDefaultVis").value = defaultVis;
-  document.getElementById("setAutoCopy").checked = autoCopyRepo;
-  switchSettingsTab(initialTab || "general");
-  showView("settings");
-}
-
-function saveAccountSettings() {
-  defaultVis = document.getElementById("setDefaultVis").value;
-  autoCopyRepo = document.getElementById("setAutoCopy").checked;
-  localStorage.setItem("nipo_dev_default_vis", defaultVis);
-  localStorage.setItem("nipo_dev_auto_copy", String(autoCopyRepo));
-  showToast("Saved Developer Settings!");
-}
-
-async function signOutUser() {
-  if (sb) await sb.auth.signOut();
-  localStorage.removeItem("nipo_linked_roblox");
-  ghUser = null;
-  document.getElementById("navGuest").style.display = "flex";
-  document.getElementById("navAuthed").style.display = "none";
-  showView("landing");
-}
-
-async function deleteDeveloperAccount() {
-  if (!confirm("GDPR Account Erasure: Permanently delete your Nipo store add-ons and sign out?")) return;
-  if (sb && ghUser) {
-    await sb.from("addons").delete().eq("author", ghUser.login);
-    await sb.auth.signOut();
-  }
-  localStorage.clear();
-  ghUser = null;
-  document.getElementById("navGuest").style.display = "flex";
-  document.getElementById("navAuthed").style.display = "none";
-  showView("landing");
-  showToast("Your Nipo developer data has been permanently erased.");
-}
-
-async function initAuthSession() {
-  const { data: { session } } = await sb.auth.getSession();
-  const localRbx = JSON.parse(localStorage.getItem("nipo_linked_roblox") || "null");
-
-  if (!session && !localRbx?.roblox_username) return;
-
-  if (session) {
-    const meta = session.user.user_metadata || {};
-    const fallbackName = (session.user.email || "developer").split("@")[0];
-    ghUser = {
-      login: meta.user_name || meta.preferred_username || localRbx?.roblox_username || fallbackName,
-      email: session.user.email || "",
-      avatar_url: meta.avatar_url || "nipo_light.png"
-    };
-  } else if (localRbx?.roblox_username) {
-    ghUser = {
-      login: localRbx.roblox_username,
-      email: "Roblox Studio Linked Account",
-      avatar_url: "nipo_light.png"
-    };
-  }
-
-  document.getElementById("navGuest").style.display = "none";
-  document.getElementById("navAuthed").style.display = "flex";
-  document.getElementById("navAvatar").src = ghUser.avatar_url;
-  document.getElementById("navUser").textContent = "@" + ghUser.login;
-
-  showView("dashboard");
-  await refreshMyAddons();
-}
-
-async function refreshMyAddons() {
-  if (!ghUser || !sb) return;
-  const container = document.getElementById("dashboardContent");
-  container.innerHTML = `<p style="color:var(--text-dim);">Loading your add-ons...</p>`;
-
-  const { data, error } = await sb
-    .from("addons")
-    .select("*")
-    .eq("author", ghUser.login)
-    .order("updated_at", { ascending: false });
-
-  if (error) {
-    container.innerHTML = `<p style="color:var(--danger);">Error loading add-ons: ${error.message}</p>`;
-    return;
-  }
-  userAddonRows = data || [];
-  renderDashboard();
-}
-
-function renderDashboard() {
-  const container = document.getElementById("dashboardContent");
-  if (userAddonRows.length === 0) {
-    container.innerHTML = `
-      <div class="card" style="text-align:center; padding:48px 24px;">
-        <h3 style="margin-bottom:8px;">No .nipoai add-ons published yet</h3>
-        <p style="margin-bottom:20px;">Create your first add-on package in the IDE and publish it directly to Nipo Store.</p>
-        <button class="btn btn-primary" onclick="createNewAddonInIDE()">+ Create First Add-on</button>
-      </div>`;
-    return;
-  }
-
-  const grid = document.createElement("div");
-  grid.className = "addon-list";
-  userAddonRows.forEach((row, idx) => {
-    const vis = row.visibility || "public";
-    const isPub = (vis === "public");
-    const item = document.createElement("div");
-    item.className = "addon-item";
-    item.innerHTML = `
-      <div>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <strong style="font-size:1.05rem;">${row.name}</strong>
-          <span class="vis-badge ${isPub ? "vis-public" : "vis-private"}">${vis}</span>
+    const wrap = document.createElement("div");
+    wrap.className = "na-backdrop";
+    wrap.id = "nipoAuthBackdrop";
+    wrap.onclick = () => this.closeModal();
+    wrap.innerHTML = `
+      <div class="na-box" onclick="event.stopPropagation()">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <strong style="font-size:1.1rem;">Connect Account</strong>
+          <button style="background:transparent; border:none; color:#8e8ea0; font-size:1.2rem; cursor:pointer;" onclick="window.nipoAuth.closeModal()">×</button>
         </div>
-        <p style="color:var(--text-dim); font-size:0.86rem; margin-bottom:6px;">${row.description || "No description"}</p>
-        <span style="font-size:0.75rem; color:var(--accent); font-weight:700; text-transform:uppercase;">${row.category || "addon"} • ${row.id}</span>
+        <p style="font-size:0.82rem; color:#8e8ea0; margin-bottom:4px;">
+          Pair your Nipo Studio plugin with a 6-digit code, or sign in with GitHub or Email.
+        </p>
+
+        <button class="na-pill-btn nipo" onclick="window.nipoAuth.showRobloxLinker()">
+          <img src="nipo_light.png" alt="Nipo" style="width:19px; height:19px; object-fit:contain;" />
+          <span>Nipo 6-Digit Studio ID</span>
+        </button>
+
+        <div id="naRobloxStep" style="display:none; padding:12px; background:#0b0c10; border:1px solid #242833; border-radius:12px;">
+          <label style="display:block; font-size:0.76rem; color:#8e8ea0; margin-bottom:6px; font-weight:600;">
+            Open <strong>Nipo → Settings → Link Web</strong> in Roblox Studio and enter your 6-digit code:
+          </label>
+          <div style="display:flex; gap:6px;">
+            <input class="na-input" id="naPairCodeInput" maxlength="7" placeholder="123456" style="letter-spacing:2px; font-weight:800; text-align:center;" onkeydown="if(event.key==='Enter') window.nipoAuth.verifyStudioCode()" />
+            <button class="na-pill-btn" style="width:96px; height:42px; background:#44c376; color:#0a0a0c; border:none;" onclick="window.nipoAuth.verifyStudioCode()">
+              Pair
+            </button>
+          </div>
+        </div>
+
+        <button class="na-pill-btn" onclick="window.nipoAuth.signInOAuth('github')">
+          ${GITHUB_SVG}
+          <span>GitHub</span>
+        </button>
+
+        <div style="display:flex; align-items:center; gap:8px; margin:2px 0; color:#646878; font-size:0.75rem;">
+          <div style="flex:1; height:1px; background:#242833;"></div>
+          <span>OR EMAIL</span>
+          <div style="flex:1; height:1px; background:#242833;"></div>
+        </div>
+
+        <div style="display:flex; gap:6px;">
+          <input class="na-input" id="naEmailInput" type="email" placeholder="you@example.com" />
+          <button class="na-pill-btn" style="width:96px; height:42px; background:linear-gradient(135deg,#6ed782,#2daf69); color:#0a0a0c; border:none;" onclick="window.nipoAuth.signInEmail()">
+            Send
+          </button>
+        </div>
+
+        <p id="naStatusMsg" style="font-size:0.8rem; color:#44c376; min-height:18px;"></p>
       </div>
-      <div class="item-actions">
-        <button class="btn btn-primary" onclick="openRowInIDE(${idx})">Edit in IDE</button>
-        <button class="btn" onclick="toggleAddonVisibility(${idx})">${isPub ? "Unpublish (Private)" : "Publish (Public)"}</button>
-        <button class="btn btn-danger" onclick="deleteAddonRow(${idx})">Delete</button>
-      </div>`;
-    grid.appendChild(item);
-  });
-  container.innerHTML = "";
-  container.appendChild(grid);
-}
+    `;
+    document.body.appendChild(wrap);
+  },
 
-async function toggleAddonVisibility(idx) {
-  const row = userAddonRows[idx];
-  const nextVis = (row.visibility === "private") ? "public" : "private";
-  const pkg = row.package_json || { format: "nipoai-package", manifest: { id: row.id, name: row.name } };
-  if (pkg.manifest) pkg.manifest.visibility = nextVis;
+  openModal(focusRoblox) {
+    this.injectModal();
+    document.getElementById("naStatusMsg").textContent = "";
+    document.getElementById("naRobloxStep").style.display = focusRoblox ? "block" : "none";
+    document.getElementById("nipoAuthBackdrop").classList.add("open");
+  },
 
-  const { error } = await sb
-    .from("addons")
-    .update({ visibility: nextVis, package_json: pkg, updated_at: new Date().toISOString() })
-    .eq("id", row.id);
+  closeModal() {
+    const el = document.getElementById("nipoAuthBackdrop");
+    if (el) el.classList.remove("open");
+  },
 
-  if (!error) {
-    showToast(`Add-on is now ${nextVis.toUpperCase()}!`);
-    await refreshMyAddons();
-  } else {
-    showToast("Update failed: " + error.message);
+  showRobloxLinker() {
+    document.getElementById("naRobloxStep").style.display = "block";
+    document.getElementById("naPairCodeInput").focus();
+  },
+
+  async verifyStudioCode() {
+    const rawCode = document.getElementById("naPairCodeInput").value.replace(/\D/g, "");
+    const statusEl = document.getElementById("naStatusMsg");
+    if (rawCode.length !== 6) {
+      statusEl.textContent = "Enter the 6-digit code shown in Roblox Studio.";
+      return;
+    }
+
+    statusEl.textContent = "Verifying 6-digit Studio ID...";
+    const { data, error } = await this.sb
+      .from("studio_link_codes")
+      .select("*")
+      .eq("code", rawCode)
+      .maybeSingle();
+
+    if (error || !data) {
+      statusEl.textContent = "Invalid or expired code. Generate a new one in Studio.";
+      return;
+    }
+
+    await this.sb.from("studio_link_codes").delete().eq("code", rawCode);
+
+    const rbxInfo = {
+      roblox_user_id: String(data.roblox_user_id),
+      roblox_username: data.roblox_username
+    };
+    localStorage.setItem("nipo_linked_roblox", JSON.stringify(rbxInfo));
+
+    if (this.user) {
+      await this.sb.from("user_profiles").upsert({
+        user_id: this.user.id,
+        display_name: this.user.user_metadata?.user_name || this.user.email || rbxInfo.roblox_username,
+        roblox_user_id: rbxInfo.roblox_user_id,
+        roblox_username: rbxInfo.roblox_username,
+        updated_at: new Date().toISOString()
+      });
+    }
+
+    this.profile = { ...(this.profile || {}), ...rbxInfo };
+    statusEl.textContent = `✔ Paired with @${rbxInfo.roblox_username}!`;
+    this.listeners.forEach(fn => fn(this.user, this.profile));
+    setTimeout(() => this.closeModal(), 900);
+  },
+
+  async signInOAuth(provider) {
+    const opts = { redirectTo: window.location.origin + window.location.pathname };
+    if (provider === "github") opts.scopes = "repo delete_repo";
+    const { error } = await this.sb.auth.signInWithOAuth({ provider, options: opts });
+    if (error) document.getElementById("naStatusMsg").textContent = error.message;
+  },
+
+  async signInEmail() {
+    const email = document.getElementById("naEmailInput").value.trim();
+    if (!email) return;
+    const { error } = await this.sb.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: window.location.origin + window.location.pathname }
+    });
+    document.getElementById("naStatusMsg").textContent = error
+      ? error.message
+      : "Magic sign-in link sent! Check your inbox.";
+  },
+
+  async syncAddonToRoblox(addonId) {
+    const rbxId = this.profile?.roblox_user_id;
+    if (!rbxId) {
+      this.openModal(true);
+      return false;
+    }
+    const { error } = await this.sb.from("user_addons").upsert({
+      roblox_user_id: rbxId,
+      addon_id: addonId
+    }, { onConflict: "roblox_user_id,addon_id" });
+    return !error;
+  },
+
+  async init() {
+    const load = () => {
+      this.sb = window.supabase.createClient(NIPO_SB_URL, NIPO_SB_KEY);
+      this.refreshSession();
+    };
+    if (window.supabase) return load();
+    const s = document.createElement("script");
+    s.src = "https://" + "cdn.jsdelivr." + "net/npm/@supabase/supabase-js@2";
+    s.onload = load;
+    document.head.appendChild(s);
+  },
+
+  async refreshSession() {
+    const { data: { session } } = await this.sb.auth.getSession();
+    this.user = session ? session.user : null;
+
+    const localRbx = JSON.parse(localStorage.getItem("nipo_linked_roblox") || "null");
+    this.profile = localRbx || {};
+
+    if (this.user) {
+      const { data } = await this.sb
+        .from("user_profiles")
+        .select("*")
+        .eq("user_id", this.user.id)
+        .maybeSingle();
+      if (data) {
+        this.profile = { ...this.profile, ...data };
+      } else if (localRbx) {
+        await this.sb.from("user_profiles").upsert({
+          user_id: this.user.id,
+          display_name: this.user.user_metadata?.user_name || this.user.email || localRbx.roblox_username,
+          roblox_user_id: localRbx.roblox_user_id,
+          roblox_username: localRbx.roblox_username
+        });
+      }
+    }
+    this.listeners.forEach(fn => fn(this.user, this.profile));
   }
-}
+};
 
-async function deleteAddonRow(idx) {
-  const row = userAddonRows[idx];
-  if (!confirm(`Delete "${row.name}" permanently from Nipo Store?`)) return;
-
-  const { error } = await sb.from("addons").delete().eq("id", row.id);
-  if (!error) {
-    showToast("Deleted add-on.");
-    await refreshMyAddons();
-  } else {
-    showToast("Delete failed: " + error.message);
-  }
-}
-
-window.loadSupabase(function() {
-  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-  initAuthSession();
-  if (window.nipoAuth) {
-    window.nipoAuth.onReady(() => initAuthSession());
-  }
-});
+window.nipoAuth.init();
