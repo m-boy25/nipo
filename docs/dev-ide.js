@@ -19,11 +19,11 @@ A \`.nipoai\` file is a single JSON bundle with \`"format": "nipoai-package"\` c
     "icon_id": "rbxassetid://6034287594",
     "description": "Custom OpenAI-compatible endpoint with rate-limit upgrade link.",
     "config": {
-      "endpoint": "https://example.com",
+      "endpoint": "https://openai.com",
       "model": "gpt-4o-mini",
       "needs_key": true,
       "temperature": 0.4,
-      "rate_limit_url": "https://example.com",
+      "rate_limit_url": "https://openai.com",
       "rate_limit_label": "Upgrade Plan ↗"
     }
   },
@@ -63,9 +63,51 @@ function toggleAddPanelMenu(e) {
   document.getElementById("addPanelMenu").classList.toggle("open");
 }
 
+function rebuildBoardResizers() {
+  const board = document.getElementById("cauldronBoard");
+  if (!board) return;
+  board.querySelectorAll(".panel-resizer").forEach(r => r.remove());
+
+  const visiblePanels = Array.from(board.querySelectorAll(".cauldron-panel:not(.hidden-panel)"));
+  for (let i = 0; i < visiblePanels.length - 1; i++) {
+    const leftPanel = visiblePanels[i];
+    const rightPanel = visiblePanels[i + 1];
+    const handle = document.createElement("div");
+    handle.className = "panel-resizer";
+    handle.title = "Drag to resize panels";
+    board.insertBefore(handle, rightPanel);
+
+    handle.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      handle.classList.add("resizing");
+      const startX = e.clientX;
+      const startLeftW = leftPanel.getBoundingClientRect().width;
+      const startRightW = rightPanel.getBoundingClientRect().width;
+
+      const onMove = (ev) => {
+        const dx = ev.clientX - startX;
+        const nextLeft = Math.max(200, startLeftW + dx);
+        const nextRight = Math.max(200, startRightW - dx);
+        leftPanel.style.flex = `0 0 ${nextLeft}px`;
+        rightPanel.style.flex = `0 0 ${nextRight}px`;
+      };
+
+      const onUp = () => {
+        handle.classList.remove("resizing");
+        document.removeEventListener("mousemove", onMove);
+        document.removeEventListener("mouseup", onUp);
+      };
+
+      document.addEventListener("mousemove", onMove);
+      document.addEventListener("mouseup", onUp);
+    });
+  }
+}
+
 function closeModularPanel(panelId) {
   const el = document.getElementById(panelId);
   if (el) el.classList.add("hidden-panel");
+  rebuildBoardResizers();
 }
 
 function openModularPanel(panelId) {
@@ -75,6 +117,7 @@ function openModularPanel(panelId) {
     document.getElementById("cauldronBoard").appendChild(el);
   }
   document.getElementById("addPanelMenu").classList.remove("open");
+  rebuildBoardResizers();
 }
 
 function initModularPanels() {
@@ -94,6 +137,7 @@ function initModularPanels() {
       panel.style.opacity = "1";
       board.querySelectorAll(".cauldron-panel").forEach(p => p.classList.remove("drag-over"));
       draggedPanel = null;
+      rebuildBoardResizers();
     });
     panel.addEventListener("dragover", (e) => {
       e.preventDefault();
@@ -104,15 +148,18 @@ function initModularPanels() {
       e.preventDefault();
       panel.classList.remove("drag-over");
       if (draggedPanel && draggedPanel !== panel) {
-        const all = Array.from(board.children);
+        const all = Array.from(board.querySelectorAll(".cauldron-panel"));
         if (all.indexOf(draggedPanel) < all.indexOf(panel)) {
           board.insertBefore(draggedPanel, panel.nextSibling);
         } else {
           board.insertBefore(draggedPanel, panel);
         }
+        rebuildBoardResizers();
       }
     });
   });
+
+  rebuildBoardResizers();
 }
 
 document.addEventListener("click", () => {
@@ -151,7 +198,7 @@ function handleIconUpload(e) {
 }
 
 // =========================================================================
-// CAULDRON-STYLE DYNAMIC INSPECTOR (Auto-Controls for Variables & Images)
+// CAULDRON-STYLE DYNAMIC INSPECTOR (Variables, Nested Config & Images)
 // =========================================================================
 function getDynamicHost() {
   const propsBody = document.querySelector("#panel-props .cauldron-panel-body");
@@ -181,28 +228,40 @@ function renderDynamicProperties() {
 
   let foundCount = 0;
 
-  // 1. Inspect manifest.json -> config keys
-  try {
-    const manifestObj = JSON.parse(files["manifest.json"] || "{}");
-    const cfg = manifestObj.config;
-    if (cfg && typeof cfg === "object") {
-      Object.entries(cfg).forEach(([key, val]) => {
+  // 1. Recursively inspect manifest.json -> config keys (unfolds nested provider objects)
+  function inspectConfigTree(obj, pathArr) {
+    if (!obj || typeof obj !== "object") return;
+    Object.entries(obj).forEach(([key, val]) => {
+      const nextPath = [...pathArr, key];
+      if (val !== null && typeof val === "object" && !Array.isArray(val)) {
+        inspectConfigTree(val, nextPath);
+      } else if (!Array.isArray(val)) {
         foundCount++;
-        appendControlRow(host, key, val, "config", (newVal) => {
+        const displayLabel = nextPath.join(" › ");
+        appendControlRow(host, displayLabel, val, (newVal) => {
           try {
             const latest = JSON.parse(files["manifest.json"]);
-            latest.config[key] = newVal;
+            let cursor = latest.config;
+            for (let i = 0; i < nextPath.length - 1; i++) {
+              cursor = cursor[nextPath[i]];
+            }
+            cursor[nextPath[nextPath.length - 1]] = newVal;
             files["manifest.json"] = JSON.stringify(latest, null, 2);
             if (activeFile === "manifest.json") {
               document.getElementById("codeEditor").value = files["manifest.json"];
             }
           } catch (e) {}
         });
-      });
-    }
+      }
+    });
+  }
+
+  try {
+    const manifestObj = JSON.parse(files["manifest.json"] || "{}");
+    inspectConfigTree(manifestObj.config, []);
   } catch (e) {}
 
-  // 2. Scan plugin.luau & helper.py for top-level editable variables (NUMBER, BOOLEAN, STRING, IMAGE)
+  // 2. Scan plugin.luau & helper.py for top-level editable variables
   ["plugin.luau", "helper.py"].forEach(fname => {
     const src = files[fname] || "";
     const lines = src.split("\n");
@@ -226,7 +285,7 @@ function renderDynamicProperties() {
       }
 
       foundCount++;
-      appendControlRow(host, `${varName} (${fname})`, parsedVal, fname, (newVal) => {
+      appendControlRow(host, `${varName} (${fname})`, parsedVal, (newVal) => {
         const updatedLines = (files[fname] || "").split("\n");
         if (!updatedLines[idx]) return;
         let formatted = String(newVal);
@@ -275,7 +334,7 @@ function renderDynamicProperties() {
   }
 }
 
-function appendControlRow(host, labelText, val, sourceTag, onChange) {
+function appendControlRow(host, labelText, val, onChange) {
   const row = document.createElement("div");
   row.className = "field";
 
@@ -370,6 +429,7 @@ def run_addon_task(payload: dict):
   syncPropsToManifest();
   renderDynamicProperties();
   showView("ide");
+  setTimeout(rebuildBoardResizers, 30);
 }
 
 function openRowInIDE(idx) {
@@ -406,6 +466,7 @@ function openRowInIDE(idx) {
   syncPropsToManifest();
   renderDynamicProperties();
   showView("ide");
+  setTimeout(rebuildBoardResizers, 30);
 }
 
 function switchIdeFile(fname) {
