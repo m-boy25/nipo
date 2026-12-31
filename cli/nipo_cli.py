@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HOST = "127.0.0.1"
 PORT = 8765
-VERSION = "2.2.2"
+VERSION = "2.2.3"
 APP_NAME = "NipoHelper"
 LOG_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "NipoHelper"
 LOG_FILE = LOG_DIR / "nipo-helper.log"
@@ -560,41 +560,78 @@ def get_resource_path(filename: str) -> str:
     return os.path.join(base, filename)
 
 
+def apply_windows_titlebar(root, background: str, foreground: str) -> None:
+    """Match the native Windows title bar to the app surface (Windows 10/11)."""
+    if platform.system() != "Windows":
+        return
+    try:
+        root.update_idletasks()
+        hwnd = ctypes.windll.user32.GetParent(root.winfo_id()) or root.winfo_id()
+        dwm = ctypes.windll.dwmapi
+
+        # Enable the native dark title-bar treatment first.
+        dark = ctypes.c_int(1)
+        result = dwm.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(dark), ctypes.sizeof(dark))
+        if result != 0:
+            dwm.DwmSetWindowAttribute(hwnd, 19, ctypes.byref(dark), ctypes.sizeof(dark))
+
+        def colorref(hex_color: str):
+            value = hex_color.lstrip("#")
+            red, green, blue = (int(value[i:i + 2], 16) for i in (0, 2, 4))
+            return ctypes.c_uint32((blue << 16) | (green << 8) | red)
+
+        caption = colorref(background)
+        text_color = colorref(foreground)
+        border = colorref(background)
+        # DWMWA_CAPTION_COLOR=35, DWMWA_TEXT_COLOR=36, DWMWA_BORDER_COLOR=34.
+        dwm.DwmSetWindowAttribute(hwnd, 35, ctypes.byref(caption), ctypes.sizeof(caption))
+        dwm.DwmSetWindowAttribute(hwnd, 36, ctypes.byref(text_color), ctypes.sizeof(text_color))
+        dwm.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(border), ctypes.sizeof(border))
+    except Exception:
+        logging.exception("Could not synchronize the Windows title bar with the NipoHelper theme")
+
+
+def get_resource_path(filename: str) -> str:
+    """Resolve bundled icon files in both source runs and PyInstaller builds."""
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, filename)
+
+
 def run_desktop_app():
-    """NipoHelper status window using Nipo's original logo assets and Material You surfaces."""
+    """NipoHelper status window styled with Material 3 color roles and shapes."""
     from PIL import Image, ImageTk
 
     root = tk.Tk()
     root.title("NipoHelper")
-    root.geometry("420x326")
+    root.geometry("440x360")
     root.resizable(False, False)
 
-    themes = {
-        "dark": {
-            "bg": "#141318", "surface": "#211F26", "surface2": "#2B2931",
-            "surface3": "#35323B", "text": "#E7E1E9", "muted": "#CAC4D0",
-            "accent": "#A8DAB5", "on_accent": "#103820", "outline": "#49454F",
-            "success": "#A8DAB5", "success_bg": "#183A2A",
-        },
-        "light": {
-            "bg": "#F7F2FA", "surface": "#F0EBF4", "surface2": "#E8E1EC",
-            "surface3": "#DED7E3", "text": "#1D1A22", "muted": "#49454F",
-            "accent": "#386A46", "on_accent": "#FFFFFF", "outline": "#79747E",
-            "success": "#205C39", "success_bg": "#D7F0DF",
-        },
+    # Brand-tinted Material 3 dark color scheme: surface roles create hierarchy;
+    # primary roles are reserved for active states and the main action.
+    colors = {
+        "background": "#111D16",
+        "surface": "#18251D",
+        "surface_container_low": "#1B2921",
+        "surface_container": "#202F26",
+        "surface_container_high": "#29392F",
+        "surface_container_highest": "#34443A",
+        "on_surface": "#E1E9E1",
+        "on_surface_variant": "#BECABD",
+        "outline_variant": "#405247",
+        "primary": "#A8DAB5",
+        "on_primary": "#173A22",
+        "primary_container": "#285334",
+        "on_primary_container": "#C6ECCE",
+        "secondary_container": "#394B3F",
+        "on_secondary_container": "#D8E8DA",
     }
-    theme_name = "dark"
     image_cache = {}
     current_window_icon = {"name": None}
-
     canvas = tk.Canvas(root, highlightthickness=0, bd=0)
     canvas.pack(fill="both", expand=True)
 
     def logo_name(is_active):
-        if is_active:
-            return "nipo_green.ico"
-        # The supplied white logo belongs on dark surfaces; the dark logo on light surfaces.
-        return "nipo_light.ico" if theme_name == "dark" else "nipo_dark.ico"
+        return "nipo_green.ico" if is_active else "nipo_light.ico"
 
     def load_logo(name, size):
         key = (name, size)
@@ -614,7 +651,7 @@ def run_desktop_app():
             logging.exception("Could not load Nipo logo asset %s", path)
             return None
 
-    def rounded_rect(x1, y1, x2, y2, radius, fill, outline=None, tags=()):
+    def rounded_rect(x1, y1, x2, y2, radius, fill, tags=()):
         radius = min(radius, (x2-x1)//2, (y2-y1)//2)
         points = [
             x1+radius,y1, x2-radius,y1, x2,y1, x2,y1+radius,
@@ -622,8 +659,7 @@ def run_desktop_app():
             x1,y2, x1,y2-radius, x1,y1+radius, x1,y1,
         ]
         return canvas.create_polygon(
-            points, smooth=True, splinesteps=20, fill=fill,
-            outline=outline or fill, width=1 if outline else 0, tags=tags,
+            points, smooth=True, splinesteps=24, fill=fill, outline=fill, tags=tags,
         )
 
     def set_window_icon(name):
@@ -646,68 +682,71 @@ def run_desktop_app():
     def plugin_is_connected():
         return (time.monotonic() - _PLUGIN_ACTIVITY["last_request"]) < 8.0
 
+    def bind_pill_button(tag, callback, hover_color):
+        canvas.tag_bind(tag, "<Button-1>", lambda _event: callback())
+        canvas.tag_bind(tag, "<Enter>", lambda _event: (
+            canvas.configure(cursor="hand2"),
+            canvas.itemconfig(f"{tag}_bg", fill=hover_color),
+        ))
+        canvas.tag_bind(tag, "<Leave>", lambda _event: (
+            canvas.configure(cursor=""),
+            canvas.itemconfig(f"{tag}_bg", fill=button_base[tag]),
+        ))
+
+    button_base = {}
+
     def draw():
-        colors = themes[theme_name]
         active = plugin_is_connected()
         icon_file = logo_name(active)
-
-        root.configure(bg=colors["bg"])
-        canvas.configure(bg=colors["bg"])
+        root.configure(bg=colors["background"])
+        canvas.configure(bg=colors["background"])
         canvas.delete("all")
         set_window_icon(icon_file)
 
+        # Small top app bar: flat, same surface as the window, no extra action button.
         logo = load_logo(icon_file, 42)
         if logo is not None:
-            canvas.create_image(42, 39, image=logo)
-        canvas.create_text(76, 30, anchor="w", text="NipoHelper",
-                           fill=colors["text"], font=("Segoe UI", 19, "bold"))
-        canvas.create_text(77, 54, anchor="w", text="ROBLOX STUDIO BRIDGE",
-                           fill=colors["muted"], font=("Segoe UI", 8, "bold"))
+            canvas.create_image(47, 43, image=logo)
+        canvas.create_text(82, 34, anchor="w", text="NipoHelper",
+                           fill=colors["on_surface"], font=("Segoe UI", 20, "bold"))
+        canvas.create_text(83, 59, anchor="w", text="ROBLOX STUDIO BRIDGE",
+                           fill=colors["on_surface_variant"], font=("Segoe UI", 8, "bold"))
 
-        rounded_rect(320, 22, 398, 54, 16, colors["surface2"], tags=("theme_btn",))
-        canvas.create_text(359, 38, text=("Clair" if theme_name == "dark" else "Sombre"),
-                           fill=colors["text"], font=("Segoe UI", 9, "bold"), tags=("theme_btn",))
-        canvas.tag_bind("theme_btn", "<Button-1>", toggle_theme)
-        canvas.tag_bind("theme_btn", "<Enter>", lambda _e: canvas.configure(cursor="hand2"))
-        canvas.tag_bind("theme_btn", "<Leave>", lambda _e: canvas.configure(cursor=""))
+        # Main status card uses a tonal surface container, not a border-only panel.
+        rounded_rect(22, 96, 418, 266, 28, colors["surface_container"])
+        rounded_rect(42, 116, 203, 148, 16, colors["primary_container"])
+        canvas.create_oval(55, 128, 65, 138, fill=colors["primary"], outline="")
+        canvas.create_text(76, 133, anchor="w", text="BRIDGE PRÊT",
+                           fill=colors["on_primary_container"], font=("Segoe UI", 9, "bold"))
+        canvas.create_text(42, 176, anchor="w", text=(
+            "Plugin connecté" if active else "En attente du plugin"
+        ), fill=colors["on_surface"], font=("Segoe UI", 17, "bold"))
 
-        rounded_rect(20, 82, 400, 205, 24, colors["surface"], colors["outline"])
-        canvas.create_oval(39, 101, 49, 111, fill=colors["success"], outline="")
-        canvas.create_text(61, 106, anchor="w", text=f"Bridge actif  •  localhost:{PORT}",
-                           fill=colors["success"], font=("Segoe UI", 10, "bold"))
-        plugin_color = colors["success"] if active else colors["muted"]
-        plugin_text = "Plugin connecté" if active else "En attente du plugin"
-        canvas.create_text(40, 143, anchor="w", text=plugin_text,
-                           fill=plugin_color, font=("Segoe UI", 13, "bold"))
-        last_path = _PLUGIN_ACTIVITY["last_path"]
-        detail = f"Dernière requête : {last_path}" if active and last_path else (
-            "Le plugin initie les requêtes HTTP et attend les réponses."
-        )
-        canvas.create_text(40, 173, anchor="w", text=detail[:52],
-                           fill=colors["muted"], font=("Segoe UI", 8))
+        if active and _PLUGIN_ACTIVITY["last_path"]:
+            detail = f"Dernière requête reçue : {_PLUGIN_ACTIVITY['last_path']}"
+        else:
+            detail = "Le plugin initie les requêtes HTTP vers localhost."
+        canvas.create_text(42, 207, anchor="w", text=detail[:55],
+                           fill=colors["on_surface_variant"], font=("Segoe UI", 9))
 
-        rounded_rect(20, 218, 400, 266, 18, colors["surface2"])
-        canvas.create_text(40, 242, anchor="w", text="Aucune connexion sortante vers le plugin.",
-                           fill=colors["muted"], font=("Segoe UI", 8))
+        canvas.create_text(42, 239, anchor="w", text=f"ADRESSE LOCALE  ·  localhost:{PORT}",
+                           fill=colors["on_surface_variant"], font=("Segoe UI", 8, "bold"))
 
-        rounded_rect(20, 279, 205, 313, 17, colors["surface3"], tags=("log_btn",))
-        canvas.create_text(112, 296, text="Ouvrir le journal",
-                           fill=colors["text"], font=("Segoe UI", 9, "bold"), tags=("log_btn",))
-        canvas.tag_bind("log_btn", "<Button-1>", lambda _e: open_native_target(str(LOG_FILE)))
-        canvas.tag_bind("log_btn", "<Enter>", lambda _e: canvas.configure(cursor="hand2"))
-        canvas.tag_bind("log_btn", "<Leave>", lambda _e: canvas.configure(cursor=""))
+        # M3 tonal button + filled primary button, both pill-shaped.
+        button_base["log_btn"] = colors["secondary_container"]
+        rounded_rect(22, 292, 210, 340, 24, button_base["log_btn"], tags=("log_btn_bg", "log_btn"))
+        canvas.create_text(116, 316, text="Ouvrir le journal",
+                           fill=colors["on_secondary_container"], font=("Segoe UI", 9, "bold"),
+                           tags=("log_btn",))
+        bind_pill_button("log_btn", lambda: open_native_target(str(LOG_FILE)),
+                         colors["surface_container_high"])
 
-        rounded_rect(216, 279, 400, 313, 17, colors["accent"], tags=("quit_btn",))
-        canvas.create_text(308, 296, text="Quitter",
-                           fill=colors["on_accent"], font=("Segoe UI", 9, "bold"), tags=("quit_btn",))
-        canvas.tag_bind("quit_btn", "<Button-1>", lambda _e: close_app())
-        canvas.tag_bind("quit_btn", "<Enter>", lambda _e: canvas.configure(cursor="hand2"))
-        canvas.tag_bind("quit_btn", "<Leave>", lambda _e: canvas.configure(cursor=""))
-
-    def toggle_theme(_event=None):
-        nonlocal theme_name
-        theme_name = "light" if theme_name == "dark" else "dark"
-        draw()
+        button_base["quit_btn"] = colors["primary"]
+        rounded_rect(222, 292, 418, 340, 24, button_base["quit_btn"], tags=("quit_btn_bg", "quit_btn"))
+        canvas.create_text(320, 316, text="Quitter",
+                           fill=colors["on_primary"], font=("Segoe UI", 9, "bold"),
+                           tags=("quit_btn",))
+        bind_pill_button("quit_btn", close_app, colors["on_primary_container"])
 
     def close_app():
         if messagebox.askyesno("Quitter NipoHelper", "Arrêter le service local et fermer NipoHelper ?"):
@@ -727,6 +766,7 @@ def run_desktop_app():
 
     root.protocol("WM_DELETE_WINDOW", close_app)
     draw()
+    apply_windows_titlebar(root, colors["background"], colors["on_surface"])
     root.after(1000, refresh_status)
     root.mainloop()
 
