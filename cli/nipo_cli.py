@@ -427,6 +427,8 @@ class NipoHelperHandler(BaseHTTPRequestHandler):
                 "os": platform.system(),
                 "features": ["voice", "roblox-studio-viewport-capture", "clipboard-migration", "theme-detection", "coding-cli"],
             })
+        if path == "/canvex-window":
+            return self._send_json(200, get_roblox_studio_viewport_info())
         if path == "/theme":
             return self._send_json(200, detect_theme())
         if path == "/voice/level":
