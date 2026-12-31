@@ -2,6 +2,7 @@ fastapi
 uvicorn
 pydantic
 pillow
+mss
 sounddevice
 numpy
 SpeechRecognition
