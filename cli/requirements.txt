@@ -3,6 +3,8 @@ uvicorn
 pydantic
 pillow
 mss
+pywin32; platform_system == "Windows"
+psutil
 sounddevice
 numpy
 SpeechRecognition
