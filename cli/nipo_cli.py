@@ -185,6 +185,35 @@ def get_roblox_studio_viewport_info() -> dict:
     client = win32gui.GetClientRect(hwnd)
     origin = win32gui.ClientToScreen(hwnd, (0, 0))
     outer = win32gui.GetWindowRect(hwnd)
+
+    # Expose child-window geometry so the plugin/helper integration can identify
+    # the actual 3D viewport instead of capturing the entire Studio window.
+    children = []
+    def inspect_child(child, _):
+        if len(children) >= 120 or not win32gui.IsWindowVisible(child):
+            return
+        try:
+            rect = win32gui.GetWindowRect(child)
+            left = max(rect[0], origin[0])
+            top = max(rect[1], origin[1])
+            right = min(rect[2], origin[0] + client[2] - client[0])
+            bottom = min(rect[3], origin[1] + client[3] - client[1])
+            width, height = max(0, right - left), max(0, bottom - top)
+            if width < 80 or height < 80:
+                return
+            children.append({
+                "class_name": win32gui.GetClassName(child)[:128],
+                "title": win32gui.GetWindowText(child)[:128],
+                "x": left - origin[0],
+                "y": top - origin[1],
+                "width": width,
+                "height": height,
+            })
+        except Exception:
+            pass
+
+    win32gui.EnumChildWindows(hwnd, inspect_child, None)
+    children.sort(key=lambda item: item["width"] * item["height"], reverse=True)
     return {
         "ok": True,
         "title": title,
@@ -196,6 +225,7 @@ def get_roblox_studio_viewport_info() -> dict:
         "window_y": outer[1],
         "capture_method": "PrintWindow",
         "background_capture": True,
+        "viewport_candidates": children[:30],
     }
 
 
@@ -276,6 +306,7 @@ def capture_roblox_viewport(viewport_rect) -> dict:
             "ok": True,
             "image": encoded,
             "image_base64": encoded,
+            "image_b64": encoded,
             "mime_type": "image/png",
             "width": image.width,
             "height": image.height,
