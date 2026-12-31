@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HOST = "127.0.0.1"
 PORT = 8765
-VERSION = "2.2.3"
+VERSION = "2.2.4"
 APP_NAME = "NipoHelper"
 LOG_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "NipoHelper"
 LOG_FILE = LOG_DIR / "nipo-helper.log"
@@ -31,6 +31,7 @@ logging.basicConfig(
 )
 _SERVERS = []
 _PLUGIN_ACTIVITY = {"last_request": 0.0, "last_path": ""}
+_PENDING_ONBOARDING = True  # Original NipoMain first-health-request handshake.
 MAX_BODY_BYTES = 8 * 1024 * 1024
 VOICE_SAMPLE_RATE = 16000
 
@@ -438,6 +439,18 @@ class NipoHelperHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path.rstrip("/") or "/"
         _PLUGIN_ACTIVITY["last_request"] = time.monotonic()
         _PLUGIN_ACTIVITY["last_path"] = path
+        if path == "/health":
+            # Preserve the exact response contract used by the working NipoMain backup.
+            global _PENDING_ONBOARDING
+            trigger_onboarding = _PENDING_ONBOARDING
+            _PENDING_ONBOARDING = False
+            system_theme = detect_theme().get("theme", "dark")
+            return self._send_json(200, {
+                "status": "ok",
+                "helper": "NipoHelper",
+                "trigger_onboarding": trigger_onboarding,
+                "system_theme": system_theme,
+            })
         if path == "/ping":
             return self._send_json(200, {
                 "ok": True, "ready": True, "service": "NipoHelper",
