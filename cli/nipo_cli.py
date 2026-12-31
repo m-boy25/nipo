@@ -1,4 +1,5 @@
 import base64
+import ctypes
 import io
 import json
 import os
@@ -138,25 +139,153 @@ def speak_text(text: str) -> dict:
         return {"ok": False, "error": str(exc)}
 
 
-def capture_screen() -> dict:
+def find_roblox_studio_window():
+    """Find the Roblox Studio top-level window without activating it."""
+    if platform.system() != "Windows":
+        return None, "Background viewport capture is currently supported on Windows only."
     try:
-        import mss
-        from PIL import Image
-        with mss.mss() as screen:
-            monitor = screen.monitors[1] if len(screen.monitors) > 1 else screen.monitors[0]
-            shot = screen.grab(monitor)
-            image = Image.frombytes("RGB", shot.size, shot.rgb)
-            output = io.BytesIO()
-            image.save(output, format="PNG", optimize=True)
-            encoded = base64.b64encode(output.getvalue()).decode("ascii")
-            return {
-                "ok": True, "image": encoded, "image_base64": encoded,
-                "screenshot_base64": encoded, "mime_type": "image/png",
-                "width": image.width, "height": image.height,
-            }
-    except Exception as exc:
-        return {"ok": False, "error": f"Screen capture failed: {exc}"}
+        import psutil
+        import win32gui
+        import win32process
+        matches = []
 
+        def inspect(hwnd, _):
+            if not win32gui.IsWindow(hwnd) or not win32gui.IsWindowVisible(hwnd):
+                return
+            try:
+                _, pid = win32process.GetWindowThreadProcessId(hwnd)
+                process_name = psutil.Process(pid).name().lower()
+                title = win32gui.GetWindowText(hwnd)
+                if process_name in ("robloxstudiobeta.exe", "robloxstudio.exe"):
+                    matches.append((hwnd, title))
+            except (psutil.Error, win32gui.error):
+                return
+
+        win32gui.EnumWindows(inspect, None)
+        if not matches:
+            return None, "Roblox Studio is not running or its window could not be found."
+        # Prefer the main window with the largest client area.
+        def area(item):
+            rect = win32gui.GetClientRect(item[0])
+            return max(0, rect[2] - rect[0]) * max(0, rect[3] - rect[1])
+        hwnd, title = max(matches, key=area)
+        return (hwnd, title), None
+    except ImportError as exc:
+        return None, f"Missing Windows capture dependency: {exc}"
+    except Exception as exc:
+        return None, f"Could not locate Roblox Studio: {exc}"
+
+
+def get_roblox_studio_viewport_info() -> dict:
+    found, error = find_roblox_studio_window()
+    if error:
+        return {"ok": False, "error": error}
+    hwnd, title = found
+    import win32gui
+    client = win32gui.GetClientRect(hwnd)
+    origin = win32gui.ClientToScreen(hwnd, (0, 0))
+    outer = win32gui.GetWindowRect(hwnd)
+    return {
+        "ok": True,
+        "title": title,
+        "client_width": client[2] - client[0],
+        "client_height": client[3] - client[1],
+        "client_screen_x": origin[0],
+        "client_screen_y": origin[1],
+        "window_x": outer[0],
+        "window_y": outer[1],
+        "capture_method": "PrintWindow",
+        "background_capture": True,
+    }
+
+
+def capture_roblox_viewport(viewport_rect) -> dict:
+    """Capture only a viewport rectangle inside Roblox Studio's client area.
+
+    viewport_rect is {x, y, width, height}, relative to the Studio client area.
+    The function never falls back to capturing the desktop or another window.
+    """
+    if platform.system() != "Windows":
+        return {"ok": False, "error": "Roblox Studio background capture is currently Windows-only."}
+    if not isinstance(viewport_rect, dict):
+        return {
+            "ok": False,
+            "error": "viewport_rect is required; expected x, y, width and height relative to the Roblox Studio client area.",
+            "hint": "Call GET /canvex-window first to obtain the Roblox Studio client dimensions.",
+        }
+    try:
+        import win32gui
+        import win32ui
+        import win32con
+        from PIL import Image
+
+        values = {key: int(viewport_rect[key]) for key in ("x", "y", "width", "height")}
+        x, y, width, height = values["x"], values["y"], values["width"], values["height"]
+        if x < 0 or y < 0 or width <= 0 or height <= 0:
+            return {"ok": False, "error": "Invalid viewport_rect values."}
+
+        found, error = find_roblox_studio_window()
+        if error:
+            return {"ok": False, "error": error}
+        hwnd, _title = found
+        client = win32gui.GetClientRect(hwnd)
+        client_width, client_height = client[2] - client[0], client[3] - client[1]
+        if x + width > client_width or y + height > client_height:
+            return {
+                "ok": False,
+                "error": "viewport_rect exceeds the Roblox Studio client area.",
+                "client_width": client_width,
+                "client_height": client_height,
+            }
+
+        window_left, window_top, window_right, window_bottom = win32gui.GetWindowRect(hwnd)
+        window_width, window_height = window_right - window_left, window_bottom - window_top
+        client_screen_x, client_screen_y = win32gui.ClientToScreen(hwnd, (0, 0))
+        crop_left = client_screen_x - window_left + x
+        crop_top = client_screen_y - window_top + y
+
+        window_dc = win32gui.GetWindowDC(hwnd)
+        source_dc = win32ui.CreateDCFromHandle(window_dc)
+        memory_dc = source_dc.CreateCompatibleDC()
+        bitmap = win32ui.CreateBitmap()
+        bitmap.CreateCompatibleBitmap(source_dc, window_width, window_height)
+        memory_dc.SelectObject(bitmap)
+
+        # PW_RENDERFULLCONTENT asks DWM to render the window even when obscured.
+        result = ctypes.windll.user32.PrintWindow(hwnd, memory_dc.GetSafeHdc(), 2)
+        if result != 1:
+            result = ctypes.windll.user32.PrintWindow(hwnd, memory_dc.GetSafeHdc(), 0)
+        if result != 1:
+            raise RuntimeError("Windows could not render Roblox Studio in the background.")
+
+        bits = bitmap.GetBitmapBits(True)
+        image = Image.frombuffer(
+            "RGB", (window_width, window_height), bits, "raw", "BGRX", 0, 1
+        ).copy()
+        image = image.crop((crop_left, crop_top, crop_left + width, crop_top + height))
+
+        memory_dc.DeleteDC()
+        source_dc.DeleteDC()
+        win32gui.ReleaseDC(hwnd, window_dc)
+        win32gui.DeleteObject(bitmap.GetHandle())
+
+        output = io.BytesIO()
+        image.save(output, format="PNG", optimize=True)
+        encoded = base64.b64encode(output.getvalue()).decode("ascii")
+        return {
+            "ok": True,
+            "image": encoded,
+            "image_base64": encoded,
+            "mime_type": "image/png",
+            "width": image.width,
+            "height": image.height,
+            "source": "roblox-studio-viewport",
+            "background_capture": True,
+        }
+    except KeyError as exc:
+        return {"ok": False, "error": f"Missing viewport_rect field: {exc}"}
+    except Exception as exc:
+        return {"ok": False, "error": f"Roblox Studio viewport capture failed: {exc}"}
 
 def read_clipboard_text(provided_text: str = "") -> dict:
     if str(provided_text or "").strip():
@@ -265,7 +394,7 @@ class NipoHelperHandler(BaseHTTPRequestHandler):
             return self._send_json(200, {
                 "ok": True, "service": "NipoHelper", "version": VERSION,
                 "os": platform.system(),
-                "features": ["voice", "screen-capture", "clipboard-migration", "theme-detection", "coding-cli"],
+                "features": ["voice", "roblox-studio-viewport-capture", "clipboard-migration", "theme-detection", "coding-cli"],
             })
         if path == "/theme":
             return self._send_json(200, detect_theme())
@@ -303,7 +432,9 @@ class NipoHelperHandler(BaseHTTPRequestHandler):
             if path == "/voice/speak":
                 return self._send_json(200, speak_text(data.get("text") or data.get("message") or data.get("content") or ""))
             if path == "/canvex-capture":
-                return self._send_json(200, capture_screen())
+                return self._send_json(200, capture_roblox_viewport(data.get("viewport_rect")))
+            if path == "/canvex-window":
+                return self._send_json(200, get_roblox_studio_viewport_info())
             if path == "/migrate-assistant":
                 return self._send_json(200, read_clipboard_text(data.get("text") or data.get("content") or ""))
             if path == "/theme":
