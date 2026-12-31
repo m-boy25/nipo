@@ -562,34 +562,27 @@ def run_desktop_app():
             "surface3": "#35323B", "text": "#E7E1E9", "muted": "#C9C3CC",
             "accent": "#D0BCFF", "on_accent": "#381E72",
             "outline": "#49454F", "success": "#A8DAB5", "success_bg": "#183A2A",
-            "danger": "#F2B8B5",
         },
         "light": {
             "bg": "#F7F2FA", "surface": "#F0EBF4", "surface2": "#E8E1EC",
             "surface3": "#DED7E3", "text": "#1D1A22", "muted": "#49454F",
             "accent": "#6750A4", "on_accent": "#FFFFFF",
             "outline": "#79747E", "success": "#205C39", "success_bg": "#D7F0DF",
-            "danger": "#B3261E",
         },
     }
     theme_name = "dark"
-
-    root.option_add("*Font", "Segoe UI 10")
-
     canvas = tk.Canvas(root, highlightthickness=0, bd=0)
     canvas.pack(fill="both", expand=True)
 
-    def rounded_rect(x1, y1, x2, y2, radius, fill, outline=None, width=1, tags=()):
+    def rounded_rect(x1, y1, x2, y2, radius, fill, tags=()):
         radius = min(radius, (x2-x1)//2, (y2-y1)//2)
         points = [
             x1+radius,y1, x2-radius,y1, x2,y1, x2,y1+radius,
             x2,y2-radius, x2,y2, x2-radius,y2, x1+radius,y2,
             x1,y2, x1,y2-radius, x1,y1+radius, x1,y1,
         ]
-        return canvas.create_polygon(
-            points, smooth=True, splinesteps=20, fill=fill,
-            outline=outline or fill, width=width, tags=tags,
-        )
+        return canvas.create_polygon(points, smooth=True, splinesteps=20,
+                                     fill=fill, outline=fill, tags=tags)
 
     def draw():
         c = themes[theme_name]
@@ -597,7 +590,6 @@ def run_desktop_app():
         canvas.configure(bg=c["bg"])
         canvas.delete("all")
 
-        # Header
         canvas.create_text(28, 34, anchor="w", text="NipoHelper",
                            fill=c["text"], font=("Segoe UI", 21, "bold"))
         canvas.create_text(29, 61, anchor="w",
@@ -611,9 +603,7 @@ def run_desktop_app():
         canvas.tag_bind("theme_btn", "<Enter>", lambda _e: canvas.configure(cursor="hand2"))
         canvas.tag_bind("theme_btn", "<Leave>", lambda _e: canvas.configure(cursor=""))
 
-        # Service status card
         rounded_rect(22, 88, 458, 205, 25, c["surface"])
-        rounded_rect(40, 108, 54, 122, 7, c["success_bg"])
         canvas.create_oval(44, 112, 50, 118, fill=c["success"], outline="")
         canvas.create_text(66, 115, anchor="w", text="Bridge prêt",
                            fill=c["success"], font=("Segoe UI", 12, "bold"))
@@ -623,7 +613,6 @@ def run_desktop_app():
                            text="Le plugin Nipo envoie les requêtes et attend les réponses.",
                            fill=c["muted"], font=("Segoe UI", 8))
 
-        # Information card
         rounded_rect(22, 219, 458, 296, 22, c["surface2"])
         canvas.create_text(42, 242, anchor="w", text="Communication",
                            fill=c["text"], font=("Segoe UI", 11, "bold"))
@@ -631,7 +620,6 @@ def run_desktop_app():
                            text="NipoHelper n'initie jamais de connexion vers le plugin.",
                            fill=c["muted"], font=("Segoe UI", 8))
 
-        # Bottom actions
         rounded_rect(22, 316, 258, 366, 25, c["surface3"], tags=("log_btn",))
         canvas.create_text(140, 341, text="Ouvrir le journal",
                            fill=c["text"], font=("Segoe UI", 10, "bold"), tags=("log_btn",))
