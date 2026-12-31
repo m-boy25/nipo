@@ -49,9 +49,9 @@ jobs:
           echo "Building from: $HELPER_PY"
 
           if [ "${{ matrix.os }}" == "windows-latest" ]; then
-            pyinstaller --onefile --noconsole --name NipoHelper "$HELPER_PY"
+            pyinstaller --onefile --noconsole --name NipoHelper --icon cli/nipo_green.ico --add-data "cli/nipo_dark.ico;." --add-data "cli/nipo_light.ico;." --add-data "cli/nipo_green.ico;." "$HELPER_PY"
           elif [ "${{ matrix.os }}" == "macos-latest" ]; then
-            pyinstaller --onefile --windowed --name NipoHelper "$HELPER_PY"
+            pyinstaller --onefile --windowed --name NipoHelper --add-data "cli/nipo_dark.ico:." --add-data "cli/nipo_light.ico:." --add-data "cli/nipo_green.ico:." "$HELPER_PY"
             cd dist
             if [ -d "NipoHelper.app" ]; then
               zip -r NipoHelper-macOS.zip NipoHelper.app
@@ -59,7 +59,7 @@ jobs:
               zip -r NipoHelper-macOS.zip NipoHelper
             fi
           else
-            pyinstaller --onefile --name NipoHelper-Linux "$HELPER_PY"
+            pyinstaller --onefile --name NipoHelper-Linux --add-data "cli/nipo_dark.ico:." --add-data "cli/nipo_light.ico:." --add-data "cli/nipo_green.ico:." "$HELPER_PY"
           fi
 
       - name: Upload built asset to helper-latest release
