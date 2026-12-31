@@ -28,7 +28,7 @@ Most AI Studio tools either make you leave Roblox Studio to generate assets or l
 Want to use **Canvex viewport capture**, **Migrate Roblox Assistant Chat**, or run **OpenCode / Claude Code / Codex CLI** using your existing subscription?
 1. Go to the **[Releases](../../releases/latest)** page on the right sidebar and download **`NipoHelper.exe`**.
 2. Double-click **`NipoHelper.exe`** *(if Windows SmartScreen appears, click **More info → Run anyway** — built transparently from `cli/nipo_cli.py` via GitHub Actions)*.
-3. `NipoHelper.exe` automatically detects your Windows Dark/Light theme, launches Roblox Studio into your latest experience, and opens Nipo's setup wizard.
+3. `NipoHelper.exe` opens a small status window and starts the local HTTP service on `http://localhost:8765`. Keep it running while using Canvex, voice, chat migration, or a supported coding CLI. Use **Tester la connexion** in the window to verify `/ping`.
 
 ---
 
