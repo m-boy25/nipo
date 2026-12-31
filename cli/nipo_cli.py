@@ -591,12 +591,6 @@ def apply_windows_titlebar(root, background: str, foreground: str) -> None:
         logging.exception("Could not synchronize the Windows title bar with the NipoHelper theme")
 
 
-def get_resource_path(filename: str) -> str:
-    """Resolve bundled icon files in both source runs and PyInstaller builds."""
-    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(base, filename)
-
-
 def run_desktop_app():
     """NipoHelper status window styled with Material 3 color roles and shapes."""
     from PIL import Image, ImageTk
