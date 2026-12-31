@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HOST = "127.0.0.1"
 PORT = 8765
-VERSION = "2.2.0"
+VERSION = "2.2.1"
 APP_NAME = "NipoHelper"
 LOG_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "NipoHelper"
 LOG_FILE = LOG_DIR / "nipo-helper.log"
@@ -548,65 +548,108 @@ def start_http_servers():
     return servers
 
 
-def open_ping_page():
-    import webbrowser
-    webbrowser.open(f"http://localhost:{PORT}/ping")
-
-
 def run_desktop_app():
-    """Visible status window; the HTTP service stays alive while this window is open."""
+    """Material You-inspired status window. The plugin initiates all HTTP requests."""
     root = tk.Tk()
     root.title("NipoHelper")
-    root.geometry("430x285")
-    root.minsize(390, 260)
-    root.configure(bg="#111318")
+    root.geometry("480x390")
+    root.minsize(440, 360)
     root.resizable(False, False)
 
-    title = tk.Label(
-        root, text="NipoHelper", bg="#111318", fg="#f4f4f5",
-        font=("Segoe UI", 19, "bold"),
-    )
-    title.pack(anchor="w", padx=24, pady=(22, 2))
-    subtitle = tk.Label(
-        root, text="Compagnon local de Nipo pour Roblox Studio",
-        bg="#111318", fg="#a1a1aa", font=("Segoe UI", 9),
-    )
-    subtitle.pack(anchor="w", padx=25, pady=(0, 18))
+    themes = {
+        "dark": {
+            "bg": "#141318", "surface": "#211F26", "surface2": "#2B2931",
+            "surface3": "#35323B", "text": "#E7E1E9", "muted": "#C9C3CC",
+            "accent": "#D0BCFF", "on_accent": "#381E72",
+            "outline": "#49454F", "success": "#A8DAB5", "success_bg": "#183A2A",
+            "danger": "#F2B8B5",
+        },
+        "light": {
+            "bg": "#F7F2FA", "surface": "#F0EBF4", "surface2": "#E8E1EC",
+            "surface3": "#DED7E3", "text": "#1D1A22", "muted": "#49454F",
+            "accent": "#6750A4", "on_accent": "#FFFFFF",
+            "outline": "#79747E", "success": "#205C39", "success_bg": "#D7F0DF",
+            "danger": "#B3261E",
+        },
+    }
+    theme_name = "dark"
 
-    status = tk.Frame(root, bg="#17251f", highlightthickness=1, highlightbackground="#28543d")
-    status.pack(fill="x", padx=22, pady=(0, 13))
-    tk.Label(
-        status, text="●  SERVICE ACTIF", bg="#17251f", fg="#65d995",
-        font=("Segoe UI", 10, "bold"),
-    ).pack(anchor="w", padx=14, pady=(11, 2))
-    tk.Label(
-        status, text=f"http://localhost:{PORT}", bg="#17251f", fg="#d4d4d8",
-        font=("Consolas", 10),
-    ).pack(anchor="w", padx=14, pady=(0, 11))
+    root.option_add("*Font", "Segoe UI 10")
 
-    info = tk.Label(
-        root,
-        text="Le plugin Nipo doit interroger cette adresse.\n"
-             "NipoHelper ne contacte jamais le plugin de lui-même.",
-        bg="#111318", fg="#a1a1aa", justify="left",
-        font=("Segoe UI", 9),
-    )
-    info.pack(anchor="w", padx=24, pady=(2, 14))
+    canvas = tk.Canvas(root, highlightthickness=0, bd=0)
+    canvas.pack(fill="both", expand=True)
 
-    buttons = tk.Frame(root, bg="#111318")
-    buttons.pack(fill="x", padx=22)
-    tk.Button(
-        buttons, text="Tester la connexion", command=open_ping_page,
-        bg="#285c43", fg="white", activebackground="#347653",
-        activeforeground="white", relief="flat", padx=12, pady=8,
-        font=("Segoe UI", 9, "bold"), cursor="hand2",
-    ).pack(side="left")
-    tk.Button(
-        buttons, text="Ouvrir le journal", command=lambda: open_native_target(str(LOG_FILE)),
-        bg="#292d36", fg="#e4e4e7", activebackground="#3a404c",
-        activeforeground="white", relief="flat", padx=12, pady=8,
-        font=("Segoe UI", 9), cursor="hand2",
-    ).pack(side="right")
+    def rounded_rect(x1, y1, x2, y2, radius, fill, outline=None, width=1, tags=()):
+        radius = min(radius, (x2-x1)//2, (y2-y1)//2)
+        points = [
+            x1+radius,y1, x2-radius,y1, x2,y1, x2,y1+radius,
+            x2,y2-radius, x2,y2, x2-radius,y2, x1+radius,y2,
+            x1,y2, x1,y2-radius, x1,y1+radius, x1,y1,
+        ]
+        return canvas.create_polygon(
+            points, smooth=True, splinesteps=20, fill=fill,
+            outline=outline or fill, width=width, tags=tags,
+        )
+
+    def draw():
+        c = themes[theme_name]
+        root.configure(bg=c["bg"])
+        canvas.configure(bg=c["bg"])
+        canvas.delete("all")
+
+        # Header
+        canvas.create_text(28, 34, anchor="w", text="NipoHelper",
+                           fill=c["text"], font=("Segoe UI", 21, "bold"))
+        canvas.create_text(29, 61, anchor="w",
+                           text="COMPAGNON LOCAL POUR ROBLOX STUDIO",
+                           fill=c["muted"], font=("Segoe UI", 8, "bold"))
+
+        rounded_rect(365, 20, 452, 53, 16, c["surface2"], tags=("theme_btn",))
+        canvas.create_text(408, 36, text=("Clair" if theme_name == "dark" else "Sombre"),
+                           fill=c["text"], font=("Segoe UI", 9, "bold"), tags=("theme_btn",))
+        canvas.tag_bind("theme_btn", "<Button-1>", toggle_theme)
+        canvas.tag_bind("theme_btn", "<Enter>", lambda _e: canvas.configure(cursor="hand2"))
+        canvas.tag_bind("theme_btn", "<Leave>", lambda _e: canvas.configure(cursor=""))
+
+        # Service status card
+        rounded_rect(22, 88, 458, 205, 25, c["surface"])
+        rounded_rect(40, 108, 54, 122, 7, c["success_bg"])
+        canvas.create_oval(44, 112, 50, 118, fill=c["success"], outline="")
+        canvas.create_text(66, 115, anchor="w", text="Bridge prêt",
+                           fill=c["success"], font=("Segoe UI", 12, "bold"))
+        canvas.create_text(42, 151, anchor="w", text=f"http://localhost:{PORT}",
+                           fill=c["text"], font=("Segoe UI", 13))
+        canvas.create_text(42, 180, anchor="w",
+                           text="Le plugin Nipo envoie les requêtes et attend les réponses.",
+                           fill=c["muted"], font=("Segoe UI", 8))
+
+        # Information card
+        rounded_rect(22, 219, 458, 296, 22, c["surface2"])
+        canvas.create_text(42, 242, anchor="w", text="Communication",
+                           fill=c["text"], font=("Segoe UI", 11, "bold"))
+        canvas.create_text(42, 269, anchor="w",
+                           text="NipoHelper n'initie jamais de connexion vers le plugin.",
+                           fill=c["muted"], font=("Segoe UI", 8))
+
+        # Bottom actions
+        rounded_rect(22, 316, 258, 366, 25, c["surface3"], tags=("log_btn",))
+        canvas.create_text(140, 341, text="Ouvrir le journal",
+                           fill=c["text"], font=("Segoe UI", 10, "bold"), tags=("log_btn",))
+        canvas.tag_bind("log_btn", "<Button-1>", lambda _e: open_native_target(str(LOG_FILE)))
+        canvas.tag_bind("log_btn", "<Enter>", lambda _e: canvas.configure(cursor="hand2"))
+        canvas.tag_bind("log_btn", "<Leave>", lambda _e: canvas.configure(cursor=""))
+
+        rounded_rect(274, 316, 458, 366, 25, c["accent"], tags=("quit_btn",))
+        canvas.create_text(366, 341, text="Quitter",
+                           fill=c["on_accent"], font=("Segoe UI", 10, "bold"), tags=("quit_btn",))
+        canvas.tag_bind("quit_btn", "<Button-1>", lambda _e: close_app())
+        canvas.tag_bind("quit_btn", "<Enter>", lambda _e: canvas.configure(cursor="hand2"))
+        canvas.tag_bind("quit_btn", "<Leave>", lambda _e: canvas.configure(cursor=""))
+
+    def toggle_theme(_event=None):
+        nonlocal theme_name
+        theme_name = "light" if theme_name == "dark" else "dark"
+        draw()
 
     def close_app():
         if messagebox.askyesno("Quitter NipoHelper", "Arrêter le service local et fermer NipoHelper ?"):
@@ -619,6 +662,7 @@ def run_desktop_app():
             root.destroy()
 
     root.protocol("WM_DELETE_WINDOW", close_app)
+    draw()
     root.mainloop()
 
 
