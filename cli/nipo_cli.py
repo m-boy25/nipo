@@ -9,6 +9,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import traceback
 import logging
 import tkinter as tk
@@ -19,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HOST = "127.0.0.1"
 PORT = 8765
-VERSION = "2.2.1"
+VERSION = "2.2.2"
 APP_NAME = "NipoHelper"
 LOG_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "NipoHelper"
 LOG_FILE = LOG_DIR / "nipo-helper.log"
@@ -29,6 +30,7 @@ logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(message)s", encoding="utf-8",
 )
 _SERVERS = []
+_PLUGIN_ACTIVITY = {"last_request": 0.0, "last_path": ""}
 MAX_BODY_BYTES = 8 * 1024 * 1024
 VOICE_SAMPLE_RATE = 16000
 
@@ -434,6 +436,8 @@ class NipoHelperHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = urlparse(self.path).path.rstrip("/") or "/"
+        _PLUGIN_ACTIVITY["last_request"] = time.monotonic()
+        _PLUGIN_ACTIVITY["last_path"] = path
         if path == "/ping":
             return self._send_json(200, {
                 "ok": True, "ready": True, "service": "NipoHelper",
@@ -464,6 +468,8 @@ class NipoHelperHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path.rstrip("/") or "/"
+        _PLUGIN_ACTIVITY["last_request"] = time.monotonic()
+        _PLUGIN_ACTIVITY["last_path"] = path
         try:
             length = int(self.headers.get("Content-Length", 0))
             if length < 0 or length > MAX_BODY_BYTES:
@@ -548,88 +554,152 @@ def start_http_servers():
     return servers
 
 
+def get_resource_path(filename: str) -> str:
+    """Resolve bundled icon files in both source runs and PyInstaller builds."""
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base, filename)
+
+
 def run_desktop_app():
-    """Material You-inspired status window. The plugin initiates all HTTP requests."""
+    """NipoHelper status window using Nipo's original logo assets and Material You surfaces."""
+    from PIL import Image, ImageTk
+
     root = tk.Tk()
     root.title("NipoHelper")
-    root.geometry("480x390")
-    root.minsize(440, 360)
+    root.geometry("420x326")
     root.resizable(False, False)
 
     themes = {
         "dark": {
             "bg": "#141318", "surface": "#211F26", "surface2": "#2B2931",
-            "surface3": "#35323B", "text": "#E7E1E9", "muted": "#C9C3CC",
-            "accent": "#D0BCFF", "on_accent": "#381E72",
-            "outline": "#49454F", "success": "#A8DAB5", "success_bg": "#183A2A",
+            "surface3": "#35323B", "text": "#E7E1E9", "muted": "#CAC4D0",
+            "accent": "#A8DAB5", "on_accent": "#103820", "outline": "#49454F",
+            "success": "#A8DAB5", "success_bg": "#183A2A",
         },
         "light": {
             "bg": "#F7F2FA", "surface": "#F0EBF4", "surface2": "#E8E1EC",
             "surface3": "#DED7E3", "text": "#1D1A22", "muted": "#49454F",
-            "accent": "#6750A4", "on_accent": "#FFFFFF",
-            "outline": "#79747E", "success": "#205C39", "success_bg": "#D7F0DF",
+            "accent": "#386A46", "on_accent": "#FFFFFF", "outline": "#79747E",
+            "success": "#205C39", "success_bg": "#D7F0DF",
         },
     }
     theme_name = "dark"
+    image_cache = {}
+    current_window_icon = {"name": None}
+
     canvas = tk.Canvas(root, highlightthickness=0, bd=0)
     canvas.pack(fill="both", expand=True)
 
-    def rounded_rect(x1, y1, x2, y2, radius, fill, tags=()):
+    def logo_name(is_active):
+        if is_active:
+            return "nipo_green.ico"
+        # The supplied white logo belongs on dark surfaces; the dark logo on light surfaces.
+        return "nipo_light.ico" if theme_name == "dark" else "nipo_dark.ico"
+
+    def load_logo(name, size):
+        key = (name, size)
+        if key in image_cache:
+            return image_cache[key]
+        path = get_resource_path(name)
+        if not os.path.isfile(path):
+            logging.warning("Nipo logo asset is missing: %s", path)
+            return None
+        try:
+            with Image.open(path) as source:
+                image = source.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
+            photo = ImageTk.PhotoImage(image)
+            image_cache[key] = photo
+            return photo
+        except Exception:
+            logging.exception("Could not load Nipo logo asset %s", path)
+            return None
+
+    def rounded_rect(x1, y1, x2, y2, radius, fill, outline=None, tags=()):
         radius = min(radius, (x2-x1)//2, (y2-y1)//2)
         points = [
             x1+radius,y1, x2-radius,y1, x2,y1, x2,y1+radius,
             x2,y2-radius, x2,y2, x2-radius,y2, x1+radius,y2,
             x1,y2, x1,y2-radius, x1,y1+radius, x1,y1,
         ]
-        return canvas.create_polygon(points, smooth=True, splinesteps=20,
-                                     fill=fill, outline=fill, tags=tags)
+        return canvas.create_polygon(
+            points, smooth=True, splinesteps=20, fill=fill,
+            outline=outline or fill, width=1 if outline else 0, tags=tags,
+        )
+
+    def set_window_icon(name):
+        if current_window_icon["name"] == name:
+            return
+        path = get_resource_path(name)
+        if os.path.isfile(path) and os.name == "nt":
+            try:
+                root.iconbitmap(path)
+                current_window_icon["name"] = name
+            except Exception:
+                logging.exception("Could not set NipoHelper window icon")
+        photo = load_logo(name, 48)
+        if photo is not None:
+            try:
+                root.iconphoto(True, photo)
+            except Exception:
+                pass
+
+    def plugin_is_connected():
+        return (time.monotonic() - _PLUGIN_ACTIVITY["last_request"]) < 8.0
 
     def draw():
-        c = themes[theme_name]
-        root.configure(bg=c["bg"])
-        canvas.configure(bg=c["bg"])
+        colors = themes[theme_name]
+        active = plugin_is_connected()
+        icon_file = logo_name(active)
+
+        root.configure(bg=colors["bg"])
+        canvas.configure(bg=colors["bg"])
         canvas.delete("all")
+        set_window_icon(icon_file)
 
-        canvas.create_text(28, 34, anchor="w", text="NipoHelper",
-                           fill=c["text"], font=("Segoe UI", 21, "bold"))
-        canvas.create_text(29, 61, anchor="w",
-                           text="COMPAGNON LOCAL POUR ROBLOX STUDIO",
-                           fill=c["muted"], font=("Segoe UI", 8, "bold"))
+        logo = load_logo(icon_file, 42)
+        if logo is not None:
+            canvas.create_image(42, 39, image=logo)
+        canvas.create_text(76, 30, anchor="w", text="NipoHelper",
+                           fill=colors["text"], font=("Segoe UI", 19, "bold"))
+        canvas.create_text(77, 54, anchor="w", text="ROBLOX STUDIO BRIDGE",
+                           fill=colors["muted"], font=("Segoe UI", 8, "bold"))
 
-        rounded_rect(365, 20, 452, 53, 16, c["surface2"], tags=("theme_btn",))
-        canvas.create_text(408, 36, text=("Clair" if theme_name == "dark" else "Sombre"),
-                           fill=c["text"], font=("Segoe UI", 9, "bold"), tags=("theme_btn",))
+        rounded_rect(320, 22, 398, 54, 16, colors["surface2"], tags=("theme_btn",))
+        canvas.create_text(359, 38, text=("Clair" if theme_name == "dark" else "Sombre"),
+                           fill=colors["text"], font=("Segoe UI", 9, "bold"), tags=("theme_btn",))
         canvas.tag_bind("theme_btn", "<Button-1>", toggle_theme)
         canvas.tag_bind("theme_btn", "<Enter>", lambda _e: canvas.configure(cursor="hand2"))
         canvas.tag_bind("theme_btn", "<Leave>", lambda _e: canvas.configure(cursor=""))
 
-        rounded_rect(22, 88, 458, 205, 25, c["surface"])
-        canvas.create_oval(44, 112, 50, 118, fill=c["success"], outline="")
-        canvas.create_text(66, 115, anchor="w", text="Bridge prêt",
-                           fill=c["success"], font=("Segoe UI", 12, "bold"))
-        canvas.create_text(42, 151, anchor="w", text=f"http://localhost:{PORT}",
-                           fill=c["text"], font=("Segoe UI", 13))
-        canvas.create_text(42, 180, anchor="w",
-                           text="Le plugin Nipo envoie les requêtes et attend les réponses.",
-                           fill=c["muted"], font=("Segoe UI", 8))
+        rounded_rect(20, 82, 400, 205, 24, colors["surface"], colors["outline"])
+        canvas.create_oval(39, 101, 49, 111, fill=colors["success"], outline="")
+        canvas.create_text(61, 106, anchor="w", text=f"Bridge actif  •  localhost:{PORT}",
+                           fill=colors["success"], font=("Segoe UI", 10, "bold"))
+        plugin_color = colors["success"] if active else colors["muted"]
+        plugin_text = "Plugin connecté" if active else "En attente du plugin"
+        canvas.create_text(40, 143, anchor="w", text=plugin_text,
+                           fill=plugin_color, font=("Segoe UI", 13, "bold"))
+        last_path = _PLUGIN_ACTIVITY["last_path"]
+        detail = f"Dernière requête : {last_path}" if active and last_path else (
+            "Le plugin initie les requêtes HTTP et attend les réponses."
+        )
+        canvas.create_text(40, 173, anchor="w", text=detail[:52],
+                           fill=colors["muted"], font=("Segoe UI", 8))
 
-        rounded_rect(22, 219, 458, 296, 22, c["surface2"])
-        canvas.create_text(42, 242, anchor="w", text="Communication",
-                           fill=c["text"], font=("Segoe UI", 11, "bold"))
-        canvas.create_text(42, 269, anchor="w",
-                           text="NipoHelper n'initie jamais de connexion vers le plugin.",
-                           fill=c["muted"], font=("Segoe UI", 8))
+        rounded_rect(20, 218, 400, 266, 18, colors["surface2"])
+        canvas.create_text(40, 242, anchor="w", text="Aucune connexion sortante vers le plugin.",
+                           fill=colors["muted"], font=("Segoe UI", 8))
 
-        rounded_rect(22, 316, 258, 366, 25, c["surface3"], tags=("log_btn",))
-        canvas.create_text(140, 341, text="Ouvrir le journal",
-                           fill=c["text"], font=("Segoe UI", 10, "bold"), tags=("log_btn",))
+        rounded_rect(20, 279, 205, 313, 17, colors["surface3"], tags=("log_btn",))
+        canvas.create_text(112, 296, text="Ouvrir le journal",
+                           fill=colors["text"], font=("Segoe UI", 9, "bold"), tags=("log_btn",))
         canvas.tag_bind("log_btn", "<Button-1>", lambda _e: open_native_target(str(LOG_FILE)))
         canvas.tag_bind("log_btn", "<Enter>", lambda _e: canvas.configure(cursor="hand2"))
         canvas.tag_bind("log_btn", "<Leave>", lambda _e: canvas.configure(cursor=""))
 
-        rounded_rect(274, 316, 458, 366, 25, c["accent"], tags=("quit_btn",))
-        canvas.create_text(366, 341, text="Quitter",
-                           fill=c["on_accent"], font=("Segoe UI", 10, "bold"), tags=("quit_btn",))
+        rounded_rect(216, 279, 400, 313, 17, colors["accent"], tags=("quit_btn",))
+        canvas.create_text(308, 296, text="Quitter",
+                           fill=colors["on_accent"], font=("Segoe UI", 9, "bold"), tags=("quit_btn",))
         canvas.tag_bind("quit_btn", "<Button-1>", lambda _e: close_app())
         canvas.tag_bind("quit_btn", "<Enter>", lambda _e: canvas.configure(cursor="hand2"))
         canvas.tag_bind("quit_btn", "<Leave>", lambda _e: canvas.configure(cursor=""))
@@ -649,8 +719,15 @@ def run_desktop_app():
                     logging.exception("Error while shutting down HTTP server")
             root.destroy()
 
+    def refresh_status():
+        if not root.winfo_exists():
+            return
+        draw()
+        root.after(1000, refresh_status)
+
     root.protocol("WM_DELETE_WINDOW", close_app)
     draw()
+    root.after(1000, refresh_status)
     root.mainloop()
 
 
