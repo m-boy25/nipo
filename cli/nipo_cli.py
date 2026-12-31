@@ -5,17 +5,30 @@ import json
 import os
 import platform
 import shutil
+import socket
 import subprocess
 import sys
 import threading
 import traceback
+import logging
+import tkinter as tk
+from tkinter import messagebox
 from pathlib import Path
 from urllib.parse import urlparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HOST = "127.0.0.1"
 PORT = 8765
-VERSION = "2.1.0"
+VERSION = "2.2.0"
+APP_NAME = "NipoHelper"
+LOG_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "NipoHelper"
+LOG_FILE = LOG_DIR / "nipo-helper.log"
+LOG_DIR.mkdir(parents=True, exist_ok=True)
+logging.basicConfig(
+    filename=str(LOG_FILE), level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s", encoding="utf-8",
+)
+_SERVERS = []
 MAX_BODY_BYTES = 8 * 1024 * 1024
 VOICE_SAMPLE_RATE = 16000
 
@@ -423,12 +436,25 @@ class NipoHelperHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path.rstrip("/") or "/"
         if path == "/ping":
             return self._send_json(200, {
-                "ok": True, "service": "NipoHelper", "version": VERSION,
-                "os": platform.system(),
+                "ok": True, "ready": True, "service": "NipoHelper",
+                "version": VERSION, "os": platform.system(),
+                "host": "localhost", "port": PORT,
                 "features": ["voice", "roblox-studio-viewport-capture", "clipboard-migration", "theme-detection", "coding-cli"],
             })
         if path == "/canvex-window":
             return self._send_json(200, get_roblox_studio_viewport_info())
+        if path == "/canvex-capture":
+            # Legacy GET compatibility: viewport coordinates may be sent as query parameters.
+            from urllib.parse import parse_qs
+            query = parse_qs(urlparse(self.path).query)
+            try:
+                rect = {key: int(query[key][0]) for key in ("x", "y", "width", "height")}
+            except (KeyError, ValueError, IndexError):
+                return self._send_json(400, {
+                    "ok": False,
+                    "error": "GET capture requires x, y, width and height query parameters. Use POST with {viewport_rect:{...}} for larger requests."
+                })
+            return self._send_json(200, capture_roblox_viewport(rect))
         if path == "/theme":
             return self._send_json(200, detect_theme())
         if path == "/voice/level":
@@ -482,14 +508,137 @@ class NipoHelperHandler(BaseHTTPRequestHandler):
         sys.stdout.write(f"[NipoHelper] {format % args}\n")
 
 
+class IPv6LoopbackHTTPServer(ThreadingHTTPServer):
+    address_family = socket.AF_INET6
+
+    def server_bind(self):
+        # Keep the IPv6 listener loopback-only; IPv4 has its own 127.0.0.1 listener.
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+        super().server_bind()
+
+
+def start_http_servers():
+    """Listen on both loopback families so localhost works whether it resolves to ::1 or 127.0.0.1."""
+    servers = []
+    errors = []
+    for server_type, address in (
+        (ThreadingHTTPServer, (HOST, PORT)),
+        (IPv6LoopbackHTTPServer, ("::1", PORT)),
+    ):
+        try:
+            server = server_type(address, NipoHelperHandler)
+            server.daemon_threads = True
+            thread = threading.Thread(
+                target=server.serve_forever,
+                name=f"NipoHelperHTTP-{address[0]}",
+                daemon=True,
+            )
+            thread.start()
+            servers.append(server)
+            logging.info("HTTP server listening on %s:%s", address[0], PORT)
+        except OSError as exc:
+            errors.append(f"{address[0]}: {exc}")
+            logging.warning("Could not bind %s:%s: %s", address[0], PORT, exc)
+    if not servers:
+        raise RuntimeError(
+            f"Could not start NipoHelper on localhost:{PORT}. "
+            + " | ".join(errors)
+            + f" | Log: {LOG_FILE}"
+        )
+    return servers
+
+
+def open_ping_page():
+    import webbrowser
+    webbrowser.open(f"http://localhost:{PORT}/ping")
+
+
+def run_desktop_app():
+    """Visible status window; the HTTP service stays alive while this window is open."""
+    root = tk.Tk()
+    root.title("NipoHelper")
+    root.geometry("430x285")
+    root.minsize(390, 260)
+    root.configure(bg="#111318")
+    root.resizable(False, False)
+
+    title = tk.Label(
+        root, text="NipoHelper", bg="#111318", fg="#f4f4f5",
+        font=("Segoe UI", 19, "bold"),
+    )
+    title.pack(anchor="w", padx=24, pady=(22, 2))
+    subtitle = tk.Label(
+        root, text="Compagnon local de Nipo pour Roblox Studio",
+        bg="#111318", fg="#a1a1aa", font=("Segoe UI", 9),
+    )
+    subtitle.pack(anchor="w", padx=25, pady=(0, 18))
+
+    status = tk.Frame(root, bg="#17251f", highlightthickness=1, highlightbackground="#28543d")
+    status.pack(fill="x", padx=22, pady=(0, 13))
+    tk.Label(
+        status, text="●  SERVICE ACTIF", bg="#17251f", fg="#65d995",
+        font=("Segoe UI", 10, "bold"),
+    ).pack(anchor="w", padx=14, pady=(11, 2))
+    tk.Label(
+        status, text=f"http://localhost:{PORT}", bg="#17251f", fg="#d4d4d8",
+        font=("Consolas", 10),
+    ).pack(anchor="w", padx=14, pady=(0, 11))
+
+    info = tk.Label(
+        root,
+        text="Le plugin Nipo doit interroger cette adresse.\n"
+             "NipoHelper ne contacte jamais le plugin de lui-même.",
+        bg="#111318", fg="#a1a1aa", justify="left",
+        font=("Segoe UI", 9),
+    )
+    info.pack(anchor="w", padx=24, pady=(2, 14))
+
+    buttons = tk.Frame(root, bg="#111318")
+    buttons.pack(fill="x", padx=22)
+    tk.Button(
+        buttons, text="Tester la connexion", command=open_ping_page,
+        bg="#285c43", fg="white", activebackground="#347653",
+        activeforeground="white", relief="flat", padx=12, pady=8,
+        font=("Segoe UI", 9, "bold"), cursor="hand2",
+    ).pack(side="left")
+    tk.Button(
+        buttons, text="Ouvrir le journal", command=lambda: open_native_target(str(LOG_FILE)),
+        bg="#292d36", fg="#e4e4e7", activebackground="#3a404c",
+        activeforeground="white", relief="flat", padx=12, pady=8,
+        font=("Segoe UI", 9), cursor="hand2",
+    ).pack(side="right")
+
+    def close_app():
+        if messagebox.askyesno("Quitter NipoHelper", "Arrêter le service local et fermer NipoHelper ?"):
+            for server in _SERVERS:
+                try:
+                    server.shutdown()
+                    server.server_close()
+                except Exception:
+                    logging.exception("Error while shutting down HTTP server")
+            root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", close_app)
+    root.mainloop()
+
+
 def main() -> None:
-    server = ThreadingHTTPServer((HOST, PORT), NipoHelperHandler)
-    print(f"NipoHelper {VERSION} running on http://{HOST}:{PORT} ({platform.system()})")
+    global _SERVERS
     try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        print("\nShutting down NipoHelper...")
-        server.server_close()
+        _SERVERS = start_http_servers()
+        logging.info("NipoHelper %s started on localhost:%s", VERSION, PORT)
+        # A visible window prevents the silent background-only startup confusion.
+        run_desktop_app()
+    except Exception as exc:
+        logging.exception("NipoHelper startup failed")
+        try:
+            messagebox.showerror(
+                "NipoHelper — erreur de démarrage",
+                f"{exc}\n\nJournal : {LOG_FILE}",
+            )
+        except Exception:
+            pass
+        raise
 
 
 if __name__ == "__main__":
